@@ -21,7 +21,7 @@ jobs:
   # codeql/build/zizmor/scorecard) so this repo has one CI call site and
   # the pinned action versions are maintained centrally in netresearch/.github.
   app-ci:
-    uses: netresearch/.github/.github/workflows/python-app-ci.yml@main
+    uses: lufox-digital/.github/.github/workflows/python-app-ci.yml@main
     permissions:
       actions: read
       contents: read
