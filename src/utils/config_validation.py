@@ -79,7 +79,7 @@ class SecurityValidator:
     # host CPU count is operator hygiene, not a security concern.
     NUMERIC_BOUNDS: ClassVar[dict[str, _NumericBounds]] = {
         # Core processing parameters
-        "batch_size": {"min": 1, "max": 500, "type": int},
+        "batch_size": {"min": 1, "max": 1000, "type": int},
         "max_workers": {"min": 1, "max": 32, "type": int},
         "max_concurrent_batches": {"min": 1, "max": 16, "type": int},
         "retry_attempts": {"min": 0, "max": 10, "type": int},

@@ -5,13 +5,20 @@
 """Tests for the batch processor system."""
 
 import time
+from pathlib import Path
 
 import pytest
+import yaml
 
+from src import config
 from src.utils.batch_processor import (
     BatchConfig,
     ThreadSafeBatchProcessor,
+    create_default_batch_processor,
 )
+from src.utils.config_validation import ConfigurationValidationError
+
+SHIPPED_CONFIG = Path(__file__).resolve().parents[2] / "config" / "config.yaml"
 
 
 class TestBatchProcessor:
@@ -202,3 +209,20 @@ def test_stream_failure_preserves_preceding_objects(tmp_path):
     assert report["failed_count"] == 1
     assert report["results"] == [1, 2]
     assert len(report["errors"]) == 2
+
+
+def test_default_batch_processor_accepts_the_shipped_batch_size(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The shipped migration.batch_size builds a processor (issue #546: it was 1000 > 500)."""
+    shipped = yaml.safe_load(SHIPPED_CONFIG.read_text())["migration"]["batch_size"]
+    monkeypatch.setattr(config, "migration_config", {"batch_size": shipped})
+
+    processor = create_default_batch_processor(enable_rate_limiting=False)
+
+    assert processor.batch_size == shipped
+
+
+def test_batch_size_above_the_client_limit_is_rejected() -> None:
+    """1000 is the largest batch OpenProjectClient sends, so 1001 stays out of range."""
+    assert ThreadSafeBatchProcessor(batch_size=1000).batch_size == 1000
+    with pytest.raises(ConfigurationValidationError):
+        ThreadSafeBatchProcessor(batch_size=1001)
