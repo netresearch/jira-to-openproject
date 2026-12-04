@@ -196,8 +196,10 @@ class RateLimiter:
 
             # Handle burst tokens
             if self.config.strategy == RateLimitStrategy.BURST:
+                # Re-read the clock: current_time is stale after waiting for the lock.
+                now = time.time()
                 # Recover tokens based on time passed
-                time_since_last = current_time - self.state.last_request_time
+                time_since_last = now - self.state.last_request_time
                 tokens_to_add = time_since_last * self.config.burst_recovery_rate
                 self.state.burst_tokens = min(
                     self.config.burst_capacity,
@@ -206,8 +208,16 @@ class RateLimiter:
 
                 if self.state.burst_tokens >= 1.0:
                     self.state.burst_tokens -= 1.0
-                    self.state.last_request_time = current_time
+                    self.state.last_request_time = now
                     return  # No delay needed
+
+                # Out of tokens: wait until one has recovered, then spend it.
+                wait_time = (1.0 - self.state.burst_tokens) / self.config.burst_recovery_rate
+                logger.debug("Burst tokens exhausted for %s, waiting %.3fs", endpoint, wait_time)
+                time.sleep(wait_time)
+                self.state.burst_tokens = 0.0
+                self.state.last_request_time = now + wait_time
+                return
 
             # Calculate delay based on strategy
             delay = self._calculate_delay()

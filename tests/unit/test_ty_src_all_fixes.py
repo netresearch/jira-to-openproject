@@ -48,3 +48,18 @@ def test_execute_rails_author_operations_uses_rails_console_execute() -> None:
     script = rails_client.execute.call_args.args[0]
     assert "WorkPackage.find(42)" in script
     assert "wp.author_id = 7" in script
+
+
+def test_execute_rails_author_operations_keeps_unmapped_operations_queued() -> None:
+    """An operation without a mapped work package gets no update, so it is neither counted nor dropped."""
+    migrator = _bare_migrator()
+    rails_client = create_autospec(RailsConsoleClient, instance=True)
+    rails_client.execute.return_value = "Author preservation completed:"
+    migrator.op_client = MagicMock(rails_client=rails_client)
+    migrator._queue_rails_author_operation("TEST-1", 7, {"username": "j.doe"})
+    migrator._queue_rails_author_operation("TEST-2", 8, {"username": "m.roe"})
+
+    result = migrator.execute_rails_author_operations({"wp": {"jira_key": "TEST-1", "openproject_id": 42}})
+
+    assert result["processed"] == 1
+    assert [operation["jira_key"] for operation in migrator._rails_operations_cache] == ["TEST-2"]

@@ -10,8 +10,9 @@ visual fidelity and functionality while adapting to OpenProject's dialect.
 
 import logging
 import re
+from collections.abc import Mapping
 from html import escape
-from typing import Any
+from typing import Any, cast
 
 logger = logging.getLogger(__name__)
 
@@ -37,9 +38,9 @@ class MarkdownConverter:
 
     def __init__(
         self,
-        user_mapping: dict[str, MentionTarget] | None = None,
+        user_mapping: Mapping[str, MentionTarget] | None = None,
         work_package_mapping: dict[str, int] | None = None,
-        account_id_mapping: dict[str, MentionTarget] | None = None,
+        account_id_mapping: Mapping[str, MentionTarget] | None = None,
         attachment_mapping: dict[str, dict[str, int]] | None = None,
     ) -> None:
         """Initialize the markdown converter.
@@ -52,9 +53,11 @@ class MarkdownConverter:
                               Used to convert attachment references to OpenProject API URLs
 
         """
-        self.user_mapping = user_mapping or {}
+        # Mapping accepts dict[str, str] and other value subsets (dict is invariant). The cast keeps
+        # the caller's dict object, as before; convert_with_context() updates user_mapping in place.
+        self.user_mapping = cast("dict[str, MentionTarget]", user_mapping or {})
         self.work_package_mapping = work_package_mapping or {}
-        self.account_id_mapping = account_id_mapping or {}
+        self.account_id_mapping = cast("dict[str, MentionTarget]", account_id_mapping or {})
         self.attachment_mapping = attachment_mapping or {}
 
         # Current Jira issue key context for attachment resolution

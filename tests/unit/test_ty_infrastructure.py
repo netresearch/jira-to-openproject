@@ -18,6 +18,7 @@ from src.infrastructure.jira.jira_worklog_service import JiraWorklogService
 from src.infrastructure.openproject.enhanced_openproject_client import EnhancedOpenProjectClient
 from src.infrastructure.openproject.openproject_bulk_create_service import OpenProjectBulkCreateService
 from src.infrastructure.openproject.openproject_custom_field_service import OpenProjectCustomFieldService
+from src.utils.performance_optimizer import BatchProcessor
 
 
 def test_jira_session_requires_a_connected_client() -> None:
@@ -122,3 +123,26 @@ def test_batch_create_work_packages_merges_batch_results() -> None:
         "failed": 1,
         "results": [{"id": 1}, {"id": 2}, {"id": 3}, {"error": "x"}],
     }
+
+
+def test_batch_create_work_packages_counts_items_of_a_raising_batch_as_failed(monkeypatch: pytest.MonkeyPatch) -> None:
+    """BatchProcessor drops a batch that raised; its items must still show up as failed."""
+    processor = BatchProcessor(batch_size=1, max_workers=2)
+    client = MagicMock()
+    client.performance_optimizer.batch_processor = processor
+    service = OpenProjectBulkCreateService(client)
+
+    def create_batch(batch: list[dict[str, str]], **_kwargs: object) -> dict[str, object]:
+        if batch[0]["subject"] == "b":
+            msg = "rails console gone"
+            raise RuntimeError(msg)
+        return {"created": 1, "failed": 0, "results": [{"subject": batch[0]["subject"]}]}
+
+    monkeypatch.setattr(service, "_create_work_packages_batch", create_batch)
+    try:
+        result = service.batch_create_work_packages([{"subject": "a"}, {"subject": "b"}, {"subject": "c"}])
+    finally:
+        processor.shutdown()
+
+    assert result["created"] == 2
+    assert result["failed"] == 1

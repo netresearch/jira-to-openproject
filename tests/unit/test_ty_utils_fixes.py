@@ -5,13 +5,16 @@
 
 import subprocess
 import sys
+import threading
+import time
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
 from src.utils.batch_processor import ThreadSafeBatchProcessor, create_default_batch_processor
 from src.utils.error_recovery import retry_on_failure
-from src.utils.rate_limiter import RateLimiter
+from src.utils.rate_limiter import RateLimiter, RateLimitStrategy
 from src.utils.retry_manager import retry
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -33,6 +36,58 @@ def test_create_default_batch_processor_builds_rate_limiter() -> None:
     processor = create_default_batch_processor(batch_size=10, max_workers=2, enable_rate_limiting=True)
 
     assert isinstance(processor.rate_limiter, RateLimiter)
+
+
+def test_default_batch_processor_rate_limiter_enforces_its_rate(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Once the burst is spent, BURST must wait for a token instead of letting every call through."""
+    limiter = create_default_batch_processor(batch_size=10, max_workers=2, enable_rate_limiting=True).rate_limiter
+    assert limiter is not None
+    assert limiter.config.strategy == RateLimitStrategy.BURST
+    clock = {"now": 1000.0, "slept": 0.0}
+
+    def sleep(seconds: float) -> None:
+        clock["now"] += seconds
+        clock["slept"] += seconds
+
+    monkeypatch.setattr("src.utils.rate_limiter.time", SimpleNamespace(time=lambda: clock["now"], sleep=sleep))
+    capacity = limiter.config.burst_capacity
+    rate = limiter.config.burst_recovery_rate
+    calls = capacity + 10
+
+    for _ in range(calls):
+        limiter.wait_if_needed()
+
+    assert clock["slept"] >= (calls - capacity) / rate - 1e-9
+
+
+def test_burst_rate_limiter_spaces_concurrent_waiters_by_one_token(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Waiters queued on the lock must not be charged again for the time they spent waiting."""
+    limiter = create_default_batch_processor(batch_size=10, max_workers=2, enable_rate_limiting=True).rate_limiter
+    assert limiter is not None
+    clock = {"now": 1000.0, "reads": 0}
+
+    def read_clock() -> float:
+        clock["reads"] += 1
+        return clock["now"]
+
+    def sleep(seconds: float) -> None:
+        clock["now"] += seconds
+
+    monkeypatch.setattr("src.utils.rate_limiter.time", SimpleNamespace(time=read_clock, sleep=sleep))
+    limiter.state.burst_tokens = 0.0
+    limiter.state.last_request_time = clock["now"]
+    waiters = 3
+
+    with limiter._lock:  # every waiter reads the clock, then queues on the lock
+        threads = [threading.Thread(target=limiter.wait_if_needed) for _ in range(waiters)]
+        for thread in threads:
+            thread.start()
+        while clock["reads"] < waiters:
+            time.sleep(0.001)
+    for thread in threads:
+        thread.join(timeout=5)
+
+    assert clock["now"] == pytest.approx(1000.0 + waiters / limiter.config.burst_recovery_rate)
 
 
 def test_utils_package_exposes_error_recovery_lazily() -> None:

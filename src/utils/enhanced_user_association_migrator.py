@@ -2501,9 +2501,15 @@ class EnhancedUserAssociationMigrator:
             # Execute via Rails console
             result = self.op_client.rails_client.execute(script)
 
-            # Clear cache after successful execution
-            processed_count = len(self._rails_operations_cache)
-            self._rails_operations_cache.clear()
+            # The script only updates operations whose work package is mapped; keep the
+            # others queued for a later call with a fuller mapping.
+            unmapped = [
+                operation
+                for operation in self._rails_operations_cache
+                if not self._find_work_package_id(work_package_mapping, operation["jira_key"])
+            ]
+            processed_count = len(self._rails_operations_cache) - len(unmapped)
+            self._rails_operations_cache[:] = unmapped
 
             return {"processed": processed_count, "errors": [], "result": result}
         except (OSError, subprocess.SubprocessError, ValueError) as e:
@@ -2519,6 +2525,14 @@ class EnhancedUserAssociationMigrator:
             )
             # Do not count as processed on failure; leave cache intact for retry per tests
             return {"processed": 0, "errors": [str(e)]}
+
+    @staticmethod
+    def _find_work_package_id(work_package_mapping: dict[str, Any], jira_key: str) -> Any:
+        """Return the OpenProject work package id mapped to ``jira_key``, or None."""
+        for mapping_entry in work_package_mapping.values():
+            if mapping_entry.get("jira_key") == jira_key:
+                return mapping_entry.get("openproject_id")
+        return None
 
     def _generate_author_preservation_script(
         self,
@@ -2576,11 +2590,7 @@ class EnhancedUserAssociationMigrator:
             self._validate_jira_key(jira_key)
 
             # Find OpenProject work package ID from mapping
-            wp_id = None
-            for mapping_entry in work_package_mapping.values():
-                if mapping_entry.get("jira_key") == jira_key:
-                    wp_id = mapping_entry.get("openproject_id")
-                    break
+            wp_id = self._find_work_package_id(work_package_mapping, jira_key)
 
             if wp_id:
                 # SECURITY: Escape jira_key to prevent injection in Ruby hash literals
