@@ -7,12 +7,12 @@
 - Streams progress over WebSockets and serves the HTML, CSS and JavaScript locally. Valkey is an optional metrics cache.
 
 ## Setup & environment
-- Ensure `uv sync --frozen` has installed FastAPI, redis, and frontend dependencies.
+- Ensure `uv sync --frozen --extra dev --extra test` has installed FastAPI, redis, and frontend dependencies.
 - The shared progress file is set with `J2O_DASHBOARD_PROGRESS_FILE`. The optional cache defaults to `localhost:6379`; override connection details before shipping (see `startup_event`).
 - Run locally via `uv run uvicorn src.dashboard.app:app --reload --host 0.0.0.0 --port 8001` after the main stack is up (`make dev`).
 
 ## Build & tests (prefer file-scoped)
-- Typecheck: Deferred — dashboard modules are not mypy-clean; coordinate with platform team before enabling.
+- Typecheck: `uv run ty check src/dashboard`
 - Lint/format: `python -m compileall src/dashboard`
 - Container smoke: `make container-test TEST_OPTS="-k test_dashboard_simple"`
 - Local run: `uv run uvicorn src.dashboard.app:app --reload --host 0.0.0.0 --port 8001`
@@ -45,5 +45,5 @@
 ## Decision Log
 - Derived runtime expectations and commands from existing Makefile targets and FastAPI module setup.
 - The browser loads its assets from the dashboard origin.
-- Documented lack of mypy coverage because `src/dashboard/app.py` currently fails strict type checking.
+- Dashboard modules are type-checked by ty like the rest of the repository.
 - Added container smoke guidance (`make container-test …`) to align with the docker-first testing workflow.

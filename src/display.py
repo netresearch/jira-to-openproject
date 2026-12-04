@@ -113,7 +113,7 @@ def _log_success(
         existing_extra = kwargs.get("extra")
         extra_mapping: dict[str, object] = {}
         if isinstance(existing_extra, dict):
-            extra_mapping.update(existing_extra)  # type: ignore[arg-type]
+            extra_mapping.update(existing_extra)
         extra_mapping["markup"] = True
         self._log(25, f"[success]{message}[/]", args, extra=extra_mapping, stacklevel=2)
 
@@ -129,7 +129,7 @@ def _log_notice(
         existing_extra = kwargs.get("extra")
         extra_mapping: dict[str, object] = {}
         if isinstance(existing_extra, dict):
-            extra_mapping.update(existing_extra)  # type: ignore[arg-type]
+            extra_mapping.update(existing_extra)
         extra_mapping["markup"] = True
         self._log(21, message, args, extra=extra_mapping, stacklevel=2)
 
@@ -214,10 +214,10 @@ def configure_logging(
 
     # Add the success method to the logger class
     # Attach dynamic methods; acceptable for runtime extension in app code
-    logging.Logger.success = _log_success  # type: ignore[attr-defined,assignment]  # ty: ignore[missing-attribute]  # monkey-patch
+    logging.Logger.success = _log_success  # ty: ignore[missing-attribute]  # monkey-patch
 
     # Add the notice method to the logger class
-    logging.Logger.notice = _log_notice  # type: ignore[attr-defined,assignment]  # ty: ignore[missing-attribute]  # monkey-patch
+    logging.Logger.notice = _log_notice  # ty: ignore[missing-attribute]  # monkey-patch
 
     logger.info("Rich logging configured")
     if log_file:

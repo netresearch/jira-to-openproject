@@ -35,7 +35,7 @@ if TYPE_CHECKING:
     from src.infrastructure.jira.jira_client import JiraClient
 else:
     # At runtime, avoid importing jira to prevent stub issues
-    AtlassianJIRAError = Exception  # type: ignore[misc,assignment]
+    AtlassianJIRAError = Exception
 
 
 class JiraReportingService:

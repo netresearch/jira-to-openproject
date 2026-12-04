@@ -116,7 +116,7 @@ def process_items(items: List[str], config: Dict[str, int]) -> Optional[bool]:
 
 ```bash
 # Type checking
-mypy src/migrations/{component}_migration.py
+uv run ty check src/application/components/{component}_migration.py
 
 # Run component tests
 pytest tests/functional/test_{component}_migration.py -v

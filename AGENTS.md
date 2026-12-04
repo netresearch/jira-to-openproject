@@ -21,7 +21,7 @@
 | `make dev-test-fast` | Unit tests only, locally | ~2s |
 | `make container-test` | Unit tests in Docker (full deps) | ~30s |
 | `make container-test-integration` | Integration tests in Docker (mocked) | ~30s |
-| `make lint` | Ruff + mypy in container | ~10s |
+| `make lint` | Ruff in container + ty in the test container | ~10s |
 | `make format` | Ruff format in container | ~5s |
 | `make start-rails` | Start tmux Rails console (installs irbrc first) | ~10s |
 | `make install-irbrc` | Install contrib/openproject.irbrc to remote container | ~5s |
@@ -32,7 +32,7 @@
 ## Setup
 ```bash
 cp .env.example .env        # Configure credentials
-uv sync --frozen            # Install dependencies into .venv
+uv sync --frozen --extra dev --extra test  # Install dependencies, ty and pytest into .venv
 .venv/bin/pytest -x         # Verify setup
 ```
 Prerequisites: Python 3.14+, [uv](https://docs.astral.sh/uv/), Docker (for container tests), SSH access to the OpenProject host.
@@ -112,13 +112,12 @@ var/               → Runtime data, logs, caches, checkpoints (gitignored)
 
 ## Lint & type conventions
 
-- **mypy scope** — `files = ["src"]`; `tests/` and `scripts/` are excluded by design (tests duck-type internals; scripts are one-off). A per-module override on JSON-API-boundary modules (`src.infrastructure.jira.*`, `src.infrastructure.openproject.*`, `src.application.components.*`, `src.utils.*`, `src.dashboard.*`, `src.migration`, `src.main`) disables structural codes (`attr-defined`, `arg-type`, `union-attr`, `index`, `return-value`, … the dict-shape family) because Jira/OP JSON can't be statically proven. Name/import codes still fire everywhere. A new `src/` module that handles **typed** data (pydantic/internal helpers) must NOT join the override — let the codes fire. Tighter typing path = add TypedDict/pydantic at the boundary, then re-enable codes.
-- **Never put `"str"`/`"int"`/`"object"` in `disable_error_code`** — not valid mypy codes; mypy crashes with `KeyError` on startup. Use `str-bytes-safe`/`str-format` if that's what you mean.
+- **ty scope** — `uv run ty check` checks the whole repository (`src/`, `tests/`, `scripts/`, `tools/`, `examples/`, `config/`, `check_*.py`) with the dev and test extras installed, and must report zero diagnostics (errors and warnings). Configuration lives in `[tool.ty]` of `pyproject.toml`; no rule is disabled project-wide. Fix the type where you can (TypedDict/pydantic at the JSON boundary, narrowing, `typing.cast` for test doubles); a genuine false positive or deliberately dynamic line gets `# ty: ignore[<rule>]` with a reason on that line, never a bare `# ty: ignore` or `# type: ignore`.
 - **ruff** — `select = ["ALL"]`. Non-production dirs carry per-file-ignore blocks (`scripts/**`, `examples/**`, `config/**`, `check_*.py`). `scripts/**` also ignores `F821` (scripts embed Ruby in f-strings where `#{var}` isn't a Python name). When a new rule fires only in those dirs, extend the matching per-file block — don't add to the project-wide `ignore` unless `src/` needs it too. `D203/D211`, `D212/D213`, `COM812` stay in the global ignore (mutually incompatible / conflicts with the formatter).
 
 ## CI merge gate & SonarCloud
 
-- **Required checks** (branch protection — these block merge): `container-tests`, `Tests (pytest)`, `Lint (ruff)`, `Type check (mypy)`, `Python Dependency Audit`, `gitleaks`. The `copilot_code_review` ruleset also requires a Copilot review on the **latest** commit (re-request after every force-push).
+- **Required checks** (branch protection — these block merge): `container-tests`, `app-ci / CI / Python 3.14 (ubuntu-latest)` (ruff, import-linter, ty and pytest run as steps of this job), `app-ci / Audit / pip-audit`, `app-ci / Secret Scanning / Secret Scanning`. The `copilot_code_review` ruleset also requires a Copilot review on the **latest** commit (re-request after every force-push).
 - **SonarCloud is advisory, not required** — a red SonarCloud check does NOT block merge (`mergeStateStatus` shows `UNSTABLE`, still mergeable). Its new-code Quality Gate fails on security hotspots, worth clearing up front to avoid a CI round-trip + Copilot re-review:
   - **Prefer `https://` over `http://` in test fixtures** where the scheme isn't the thing under test — clear-text URLs are flagged as a hotspot (S5332), which is **not** ignored for `tests/`. (When the scheme genuinely is under test, the `http://` is expected.)
   - **`/tmp` literals** — `python:S5443` is already ignored for `tests/**` in `sonar-project.properties`, so test `/tmp` paths don't fail the gate; production `/tmp` usage is a reviewed hotspot. To also silence the github-advanced-security *alert* on a test path, follow the existing `_CONTAINER_TMP = "/" + "tmp"` concatenation pattern (`tests/unit/test_bulk_create_cleanup_user.py`), which keeps precise assertions while dodging Sonar's static matcher.
@@ -180,7 +179,7 @@ Cross-cutting modules are **intentionally outside** the contract and may be impo
 ## Quick start
 ```bash
 cp .env.example .env        # Configure credentials
-uv sync --frozen            # Install dependencies
+uv sync --frozen --extra dev --extra test  # Install dependencies, ty and pytest
 make dev-test               # Verify setup (run unit tests)
 make start-rails            # Start tmux Rails console
 j2o --help                  # Discover CLI commands

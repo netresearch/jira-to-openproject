@@ -58,7 +58,7 @@ jobs:
       # folded in (previously a separate python-ci call site).
       lint-cmd: uv run ruff check --no-fix . && uv run ruff format --check . && uv run lint-imports
       run-type-check: true
-      type-check-cmd: uv run mypy
+      type-check-cmd: uv run ty check
       run-tests: true
       test-cmd: uv run pytest --cov=src --cov-report=xml --cov-report=term -n auto
       coverage-upload: true

@@ -1773,7 +1773,7 @@ class WorkPackageMigration(BaseMigration):
             results["total_issues"] += issues
         return results
 
-    def run(self) -> ComponentResult:  # type: ignore[override]
+    def run(self) -> ComponentResult:
         try:
             migration_results = self._migrate_work_packages()
             result = ComponentResult(

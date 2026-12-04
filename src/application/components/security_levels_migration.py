@@ -67,7 +67,7 @@ class SecurityLevelsMigration(LevelFieldsMigration):  # noqa: D101
             return ComponentResult(success=False, failed=1)
 
         wp_map = self._index_by_jira_key(self._work_package_map())
-        sec_by_key: dict[str, str] = self._data_dict(mapped).get("security", {})  # type: ignore[assignment]
+        sec_by_key: dict[str, str] = self._data_dict(mapped).get("security", {})
 
         updated = 0
         failed = 0

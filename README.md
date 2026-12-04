@@ -69,7 +69,7 @@ cp .env.example .env
 # Verify installation
 uv run pytest tests/unit -q          # ~1600 unit tests
 uv run ruff check .                  # lint
-uv run mypy src/                     # type check
+uv run ty check                      # type check
 uv run lint-imports                  # architecture contract
 ```
 
@@ -315,7 +315,7 @@ python scripts/test_helper.py quick
 python scripts/test_helper.py full
 
 # Type checking
-mypy src/
+uv run ty check
 ```
 
 **Migration:**
@@ -366,7 +366,7 @@ tests/
 | `make container-test-integration` | Integration tests in Docker (live-service-gated, mostly skipped without env flags) |
 | `make test-slow` | Integration + E2E tests in Docker |
 | `make test-verbose` | Tests with verbose output |
-| `make lint` | Run linting (ruff + mypy) |
+| `make lint` | Run linting (ruff + ty) |
 | `make check-architecture` | Enforce Cosmic Python layered architecture (import-linter) |
 
 **Test environment variables:**

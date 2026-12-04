@@ -11,14 +11,13 @@ import os
 from pathlib import Path
 from typing import cast
 
-import yaml  # type: ignore[import-untyped]
+import yaml
 from dotenv import load_dotenv
 
 from src.type_definitions import (
     Config,
     ConfigValue,
     JiraConfig,
-    LogLevel,
     MigrationConfig,
     OpenProjectConfig,
     SectionName,
@@ -234,9 +233,7 @@ class ConfigLoader:
 
             # Extract the specific scriptrunner config key
             sr_key = key[len("scriptrunner_") :]
-            self.config["jira"]["scriptrunner"][sr_key] = (  # type: ignore[literal-required]
-                self._convert_value(env_value)
-            )
+            self.config["jira"]["scriptrunner"][sr_key] = self._convert_value(env_value)
             config_logger.debug(
                 "Applied Jira ScriptRunner config: %s=%s",
                 sr_key,
@@ -244,7 +241,7 @@ class ConfigLoader:
             )
         else:
             # Regular Jira config
-            self.config["jira"][key] = self._convert_value(env_value)  # type: ignore[literal-required]  # ty: ignore[non-literal-typed-dict-key]  # extra keys allowed
+            self.config["jira"][key] = self._convert_value(env_value)  # ty: ignore[non-literal-typed-dict-key]  # extra keys allowed
             config_logger.debug(
                 "Applied Jira config: %s=%s",
                 key,
@@ -265,7 +262,7 @@ class ConfigLoader:
                     "CRITICAL",
                     "SUCCESS",
                 ]:
-                    self.config["migration"]["log_level"] = cast("LogLevel", log_level)  # ty: ignore[redundant-cast]  # mypy does not narrow `in [...]`
+                    self.config["migration"]["log_level"] = log_level
                 config_logger.debug("Applied log level: %s", log_level)
 
             case ["J2O", "JIRA", *rest] if rest:
@@ -273,7 +270,7 @@ class ConfigLoader:
             case ["J2O", "OPENPROJECT", *rest] if rest:
                 key = "_".join(rest).lower()
                 # Known OpenProject keys are defined in OpenProjectConfig; still allow extras dynamically
-                self.config["openproject"][key] = self._convert_value(env_value)  # type: ignore[literal-required]  # ty: ignore[non-literal-typed-dict-key]  # extras allowed
+                self.config["openproject"][key] = self._convert_value(env_value)  # ty: ignore[non-literal-typed-dict-key]  # extras allowed
                 config_logger.debug(
                     "Applied OpenProject config: %s=%s",
                     key,
@@ -422,6 +419,6 @@ class ConfigLoader:
         """
         if section not in self.config:
             # create section lazily for dynamic overrides
-            self.config[section] = {}  # type: ignore[typeddict-unknown-key]
+            self.config[section] = {}
         section_map = cast("dict[str, ConfigValue]", self.config[section])
         section_map[key] = value

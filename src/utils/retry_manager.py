@@ -291,9 +291,9 @@ def retry(
             result = retry_manager.execute_with_retry(func, *args, **kwargs)
 
             if result.success:
-                return result.result  # type: ignore[return-value]
+                return result.result
             if result.exception is not None:
-                raise result.exception  # type: ignore[misc]
+                raise result.exception
             msg = f"Retry of {getattr(func, '__name__', func)!r} made no attempt (max_attempts={max_attempts})"
             raise RuntimeError(msg)
 
@@ -356,7 +356,7 @@ class AsyncRetryManager:
         if cfg.retry_on_status_codes and hasattr(exception, "response") and hasattr(exception.response, "status_code"):
             return exception.response.status_code in cfg.retry_on_status_codes
         if cfg.retry_on_result and result is not None:
-            return cfg.retry_on_result(result)  # type: ignore[arg-type]
+            return cfg.retry_on_result(result)
         return exception is not None
 
     async def execute_with_retry(

@@ -11,18 +11,18 @@
 - `J2O_OPENPROJECT_SERVER`, `J2O_OPENPROJECT_USER`, and `J2O_OPENPROJECT_CONTAINER` must point at the SSH host/container used by the tmux-backed Rails console (`start_rails_tmux.py` honours them).
 - `J2O_FORCE_RAILS_RUNNER=1` bypasses tmux console and uses `rails runner` directly (useful when tmux is unavailable).
 - `J2O_SKIP_WATCHERS=1` skips watcher migration during content migration (for performance isolation).
-- Install dependencies with `uv sync --frozen`; container workflows rely on `docker compose --profile test …` targets in the root Makefile.
+- Install dependencies with `uv sync --frozen --extra dev --extra test` (the extras bring ty and pytest); container workflows rely on `docker compose --profile test …` targets in the root Makefile.
 - Configuration precedence: env var overrides → `.env.local` → `.env` → YAML defaults under `config/`.
 
 ## Build & tests (prefer file-scoped)
-- Typecheck: `uv run --no-cache mypy src/config_loader.py`
+- Typecheck: `uv run ty check src/config_loader.py` (CI runs `uv run ty check` over the whole repository)
 - Lint/format: `python -m compileall src`
 - Targeted unit tests: `make container-test TEST_OPTS="-k test_group_migration"` (uses Docker image with libffi/aiohttp).
 - Integration smoke (skips when infra unavailable): `make container-test-integration TEST_OPTS="-k timezone_detection_integration"`
 - Full rehearsal against mocks: `python scripts/run_rehearsal.py --use-container --collect --stop`
 
 ## Code style & conventions
-- Use `ruff` for linting/formatting (line length 120); follow mypy non-strict defaults but annotate new code fully.
+- Use `ruff` for linting/formatting (line length 120); keep `uv run ty check` at zero diagnostics and annotate new code fully.
 - Prefer built-in generics (`list[str]`), `|` unions, and ABCs from `collections.abc`.
 - Implement migrations via `BaseMigration` with extract → map → load methods, optimistic execution, and structured logging via `structlog`.
 - Wrap external I/O with `tenacity` retries and `pybreaker` circuit breakers; raise exceptions with rich context instead of returning error codes.
@@ -91,7 +91,7 @@
 - Consolidated build/test commands from `pyproject.toml` and Makefile into per-scope checks.
 - Captured sanitization and security guidance from `docs/SECURITY.md` and legacy root `AGENTS.md`.
 - Flagged cleanup script as legacy to steer new work toward migration abstractions.
-- Limited mypy coverage to `src/config_loader.py` pending broader cleanup of type errors across migrations and clients.
+- Replaced mypy with ty; ty checks all of `src/` (and the rest of the repository) with zero diagnostics.
 - Host sandbox lacks PyPI connectivity, so run pytest targets inside the project containers instead of locally.
 - Target environment tested against Jira Server 9.x and OpenProject 17.3+; other versions are "best effort".
 - Journal creation changed from `journals.create!` to `journal_notes`/`journal_user` + `save!` for OP 15+ compatibility (2026-01).

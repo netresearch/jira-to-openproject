@@ -232,7 +232,7 @@ class WpMetadataBackfillMigration(LevelFieldsMigration):
             "custom_fields": cf_entries,
         }
 
-    def run(self) -> ComponentResult:  # type: ignore[override]
+    def run(self) -> ComponentResult:
         """Backfill assignee and provenance fields, also for the level work packages (ADR-009)."""
         return self._with_level_fields(self._backfill)
 

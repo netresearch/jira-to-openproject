@@ -140,7 +140,7 @@ class AttachmentsMigration(BaseMigration):  # noqa: D101
         super().__init__(jira_client=jira_client, op_client=op_client)
         # Attachment directory
         try:
-            ap = config.migration_config.get("attachment_path")  # type: ignore[assignment]
+            ap = config.migration_config.get("attachment_path")
         except Exception:
             ap = None
         self.attachment_dir: Path = Path(ap or (Path(self.data_dir) / "attachments"))
@@ -567,7 +567,7 @@ class AttachmentsMigration(BaseMigration):  # noqa: D101
                     # operator sees the discrepancy.
                     self._loss_counters["load_local_file_missing"] += 1
                     continue
-                wp_id = int(op["work_package_id"])  # type: ignore[arg-type]
+                wp_id = int(op["work_package_id"])
                 jira_key = str(op["jira_key"])
                 filename = str(op["filename"])
                 staged_name = storage_safe_attachment_name(filename, "attachment", _MAX_STAGED_NAME_BYTES)

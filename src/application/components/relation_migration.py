@@ -182,7 +182,7 @@ class RelationMigration(BaseMigration):
         level = getattr(self, "_level", None)
         return set() if level is None else level.level_keys
 
-    def run(self) -> ComponentResult:  # type: ignore[override]
+    def run(self) -> ComponentResult:
         """Execute relation creation based on persisted mapping and Jira links.
 
         With the level switch on, the level work packages of this run are resolved before any

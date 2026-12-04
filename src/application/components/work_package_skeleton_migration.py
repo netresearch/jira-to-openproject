@@ -630,7 +630,7 @@ class WorkPackageSkeletonMigration(BaseMigration):
                 continue
             user_entry = self.user_mapping.get(probe)
             if isinstance(user_entry, dict) and user_entry.get("openproject_id"):
-                return int(user_entry["openproject_id"])  # type: ignore[arg-type]
+                return int(user_entry["openproject_id"])
         return None
 
     def _get_provenance_cf_ids(self) -> dict[str, int]:

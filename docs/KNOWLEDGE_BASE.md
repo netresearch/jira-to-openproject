@@ -301,7 +301,7 @@ cat var/results/migration_summary_*.json
 - Line length: 120 characters
 - Formatter: ruff format
 - Linter: ruff check
-- Type checker: mypy
+- Type checker: ty (`uv run ty check`)
 
 **Related**:
 - [Developer Guide - Development Standards](DEVELOPER_GUIDE.md#development-standards)

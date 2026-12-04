@@ -378,7 +378,7 @@ class UserMappingBackfillMigration(BaseMigration):
                 user_map[k] = entry
         report.added.append({"name": name, "openproject_id": entry["openproject_id"]})
 
-    def run(self) -> ComponentResult:  # type: ignore[override]
+    def run(self) -> ComponentResult:
         self.logger.info("Starting user_mapping backfill")
 
         user_map: dict[str, Any] = dict(self.mappings.get_mapping("user") or {})

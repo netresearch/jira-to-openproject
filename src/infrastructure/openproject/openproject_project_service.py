@@ -272,7 +272,7 @@ class OpenProjectProjectService:
                     "identifier",
                     batch_identifiers,
                 )
-                return cast("list[dict[str, Any]]", client.execute_json_query(query))  # type: ignore[return-value]
+                return cast("list[dict[str, Any]]", client.execute_json_query(query))
 
             try:
                 # Execute batch operation with retry logic (with idempotency key propagation)

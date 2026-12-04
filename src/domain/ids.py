@@ -6,7 +6,7 @@
 Phase 3a of ADR-002 introduces a thin nominal type layer over the primitive
 ``str`` and ``int`` ids that flow between the Jira and OpenProject sides of
 the migration. The goal is *zero runtime cost* combined with *type-checker
-enforcement* — mypy will refuse to assign an ``OpProjectId`` where an
+enforcement* — the type checker (ty) refuses to assign an ``OpProjectId`` where an
 ``OpUserId`` is expected, even though both are ``int`` at runtime.
 
 All branded ids in this module are declared with :func:`typing.NewType`,
@@ -14,7 +14,7 @@ which gives us:
 
 * No runtime overhead — ``OpUserId(42)`` is literally ``42`` after the
   call returns; the wrapper exists only for the type checker.
-* Distinct types — mypy treats ``OpUserId`` and ``OpProjectId`` as
+* Distinct types — the type checker treats ``OpUserId`` and ``OpProjectId`` as
   different types even though they share the same underlying ``int``.
 * Implicit upcast — a ``NewType`` value is still accepted everywhere
   the base type is accepted, so existing call sites that take ``int``

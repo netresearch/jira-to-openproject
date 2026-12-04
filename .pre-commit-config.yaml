@@ -1,7 +1,7 @@
 # Pre-commit hooks for fast local feedback before push.
 #
-# Mirrors the *required* CI checks on this repo (Lint (ruff), Type check (mypy),
-# Tests (pytest)) so local commits/pushes catch the same issues CI does — the
+# Mirrors the checks of the required CI job on this repo (ruff lint + format,
+# ty type check, pytest) so local commits/pushes catch the same issues CI does — the
 # previous setup was running legacy tools (black, isort, flake8) that the
 # project no longer enforces, and CI checks could fail despite green pre-commit.
 #
@@ -10,7 +10,7 @@
 # - ``pre-commit`` (default): fast checks that run on every commit
 #   (ruff lint+format, file-shape checks, JSON validation).
 # - ``pre-push``: heavier checks that run before push but not every commit
-#   (mypy, unit tests with coverage gate). These mirror CI's required checks.
+#   (ty, unit tests with coverage gate). These mirror CI's required checks.
 #
 # Run all on demand:
 #     pre-commit run --all-files
@@ -32,30 +32,22 @@ repos:
       - id: ruff-format
         name: ruff format
 
-  # Mypy as a pre-push gate. Slower than ruff so we don't run it on every
-  # commit. Configured to run over the *entire* ``[tool.mypy] files = ["src"]``
-  # scope from pyproject.toml every time — not just the touched files —
-  # because cross-module type errors only surface that way (and pre-commit's
-  # default file-by-file invocation can silently skip pushes that don't
-  # change ``src/``). This mirrors how CI invokes ``mypy src/``.
-  - repo: https://github.com/pre-commit/mirrors-mypy
-    rev: v2.4.1
+  # ty as a pre-push gate. Slower than ruff so we don't run it on every
+  # commit. It always checks the whole repository, not just the touched
+  # files, because cross-module type errors only surface that way; this is
+  # the same ``uv run ty check`` CI runs. ``uv run`` uses the project
+  # environment from ``uv.lock`` (install it with
+  # ``uv sync --frozen --extra dev --extra test``), so the hook sees the same
+  # dependencies as CI instead of a separately pinned hook environment.
+  - repo: local
     hooks:
-      - id: mypy
-        name: mypy (src/)
-        args: [--config-file=pyproject.toml]
+      - id: ty
+        name: ty check
+        entry: uv run --frozen ty check
+        language: system
         pass_filenames: false
         always_run: true
         stages: [pre-push]
-        # Keep the pre-commit mypy env reproducible by installing only
-        # explicit type stubs here. Runtime deps are handled by mypy's
-        # ``ignore_missing_imports = true`` in pyproject.toml — adding them
-        # as unpinned ``additional_dependencies`` would drift away from
-        # ``uv.lock`` and break unpredictably on upstream releases.
-        additional_dependencies:
-          - types-PyYAML
-          - types-aiofiles
-          - types-requests
 
   # Pre-commit's own house-keeping hooks.
   - repo: https://github.com/pre-commit/pre-commit-hooks
