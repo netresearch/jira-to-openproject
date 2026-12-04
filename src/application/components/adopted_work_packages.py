@@ -1,4 +1,4 @@
-# Copyright (c) 2026 Netresearch DTT GmbH
+# Copyright (c) 2026 Lufox Digital GmbH
 # SPDX-License-Identifier: MIT
 
 """Work packages a project already holds for Jira issues, read before the skeleton creates any (#482).

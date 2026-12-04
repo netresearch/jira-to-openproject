@@ -1,4 +1,4 @@
-# Copyright (c) 2024-2026 Netresearch DTT GmbH
+# Copyright (c) 2024-2026 Lufox Digital GmbH
 # SPDX-License-Identifier: MIT
 
 """Migrate unrestricted Jira affected versions as native observed-in links with source text."""

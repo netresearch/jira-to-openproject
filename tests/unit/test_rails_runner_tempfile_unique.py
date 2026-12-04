@@ -1,4 +1,4 @@
-# Copyright (c) 2024-2026 Netresearch DTT GmbH
+# Copyright (c) 2024-2026 Lufox Digital GmbH
 # SPDX-License-Identifier: MIT
 
 """Issue #260: the Rails query tempfile name must be unique per call.

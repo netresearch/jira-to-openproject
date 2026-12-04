@@ -1,4 +1,4 @@
-# Copyright (c) 2024-2026 Netresearch DTT GmbH
+# Copyright (c) 2024-2026 Lufox Digital GmbH
 # SPDX-License-Identifier: MIT
 
 """Read and write OpenProject time entries through Rails with Jira worklog provenance."""

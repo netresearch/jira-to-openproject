@@ -1,4 +1,4 @@
-# Copyright (c) 2026 Netresearch DTT GmbH
+# Copyright (c) 2026 Lufox Digital GmbH
 # SPDX-License-Identifier: MIT
 
 """The operator-only readers file of a restricted-issue inventory (ADR-009, step 6).

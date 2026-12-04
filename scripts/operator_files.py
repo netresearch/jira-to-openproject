@@ -1,4 +1,4 @@
-# Copyright (c) 2026 Netresearch DTT GmbH
+# Copyright (c) 2026 Lufox Digital GmbH
 # SPDX-License-Identifier: MIT
 """Read regular operator-selected inputs and atomically publish private exports."""
 

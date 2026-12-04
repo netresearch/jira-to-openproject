@@ -1,4 +1,4 @@
-# Copyright (c) 2026 Netresearch DTT GmbH
+# Copyright (c) 2026 Lufox Digital GmbH
 # SPDX-License-Identifier: MIT
 
 """Late access grant of the level sub-projects: exactly the readers, read back (ADR-009 step 6, ADR-012)."""

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Copyright (c) 2024-2026 Netresearch DTT GmbH
+# Copyright (c) 2024-2026 Lufox Digital GmbH
 # SPDX-License-Identifier: MIT
 
 """Check if the 10 test work packages exist using a simpler Rails console approach."""
@@ -45,7 +45,7 @@ test_keys.each do |key|
     .where(project_id: 303319)
     .where('custom_values.custom_field_id = ? AND custom_values.value = ?', jira_cf.id, key)
     .first
-  
+
   if wp
     found += 1
     journal_count = wp.journals.count

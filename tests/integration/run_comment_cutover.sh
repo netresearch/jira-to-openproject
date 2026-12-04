@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Copyright (c) 2026 Netresearch DTT GmbH
+# Copyright (c) 2026 Lufox Digital GmbH
 # SPDX-License-Identifier: MIT
 # Start a private, temporary OpenProject 17.9.7 and verify access after Jira shutdown.
 set -euo pipefail

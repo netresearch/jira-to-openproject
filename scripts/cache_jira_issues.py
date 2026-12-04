@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-# Copyright (c) 2024-2026 Netresearch DTT GmbH
+# Copyright (c) 2024-2026 Lufox Digital GmbH
 # SPDX-License-Identifier: MIT
 
 """Cache all Jira issues for relation migration to avoid session timeout."""

@@ -1,7 +1,7 @@
 # Jira to OpenProject Migration Tool
 
-[![CI](https://github.com/netresearch/jira-to-openproject/actions/workflows/ci.yml/badge.svg)](https://github.com/netresearch/jira-to-openproject/actions/workflows/ci.yml)
-[![Security](https://github.com/netresearch/jira-to-openproject/actions/workflows/security.yml/badge.svg)](https://github.com/netresearch/jira-to-openproject/actions/workflows/security.yml)
+[![CI](https://github.com/lufox-digital/jira-to-openproject/actions/workflows/ci.yml/badge.svg)](https://github.com/lufox-digital/jira-to-openproject/actions/workflows/ci.yml)
+[![Security](https://github.com/lufox-digital/jira-to-openproject/actions/workflows/security.yml/badge.svg)](https://github.com/lufox-digital/jira-to-openproject/actions/workflows/security.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Python 3.14+](https://img.shields.io/badge/python-3.14+-blue.svg)](https://www.python.org/downloads/)
 
@@ -56,7 +56,7 @@ The project uses [uv](https://docs.astral.sh/uv/) for dependency management and 
 
 ```bash
 # Clone
-git clone https://github.com/netresearch/jira-to-openproject.git
+git clone https://github.com/lufox-digital/jira-to-openproject.git
 cd jira-to-openproject
 
 # Install dependencies (creates .venv automatically)
