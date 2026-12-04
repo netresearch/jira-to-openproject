@@ -40,7 +40,6 @@ The j2o migration tool consists of 40+ specialized migration components, each ha
 | **Tempo Integration** |
 | CompanyMigration | `companies` | Stable | Yes | Tempo customers |
 | AccountMigration | `accounts` | Stable | Yes | Tempo accounts |
-| TempoAccountMigration | `tempo_accounts` | Stable | Partial | Alternative strategy |
 | TimeEntryMigration | `time_entries` | Stable | Yes | Worklogs |
 | **Attachments & Files** |
 | AttachmentsMigration | `attachments` | Stable | Yes | Binary transfer |
@@ -655,21 +654,6 @@ Migrates Tempo accounts to custom field values on projects.
 
 ---
 
-### TempoAccountMigration
-
-**Location**: `src/migrations/tempo_account_migration.py`
-
-Alternative Tempo account migration strategy.
-
-**Features**:
-- Direct account mapping
-- Category structure
-- Lead assignment
-
-**Dependencies**: ProjectMigration
-
----
-
 ## Workflow & Permission Migrations
 
 ### WorkflowMigration
@@ -1122,7 +1106,6 @@ UserMigration (foundation)
 
 CompanyMigration (Tempo)
     └── AccountMigration
-        └── TempoAccountMigration
 ```
 
 ### Recommended Order

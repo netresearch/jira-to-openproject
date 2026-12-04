@@ -45,16 +45,6 @@ This document outlines the comprehensive test improvements generated using Zen's
   - Resource leak prevention
   - Static filename race conditions
 
-#### 4. **Resource Boundary Tests** (`tests/integration/test_resource_boundaries.py`)
-- **Purpose**: Test behavior under resource pressure and limits
-- **Key Scenarios**:
-  - Memory pressure scenarios with large datasets
-  - Rate limiting with exponential backoff
-  - Network resilience and recovery
-  - Concurrent resource contention
-  - Database connection pool exhaustion
-  - File system resource limits
-
 ## 🔍 **Critical Bugs Exposed**
 
 ### **1. Data Loss Bug in OpenProject Client**
@@ -101,7 +91,6 @@ export PYTHONPATH="${PYTHONPATH}:$(pwd)/src"
 pytest tests/integration/test_migration_orchestration_chaos.py \
        tests/integration/test_state_consistency.py \
        tests/unit/clients/test_openproject_client_enhanced.py \
-       tests/integration/test_resource_boundaries.py \
        -v --tb=short
 ```
 
@@ -121,12 +110,6 @@ pytest tests/integration/test_state_consistency.py -v
 ```bash
 # Test most fragile client components
 pytest tests/unit/clients/test_openproject_client_enhanced.py -v
-```
-
-#### **Resource Boundary Tests**
-```bash
-# Test behavior under resource pressure
-pytest tests/integration/test_resource_boundaries.py -v
 ```
 
 ### **Test Execution with Coverage**
@@ -170,8 +153,7 @@ tests/
 ├── unit/                          # Existing unit tests
 ├── integration/                   # Enhanced integration tests
 │   ├── test_migration_orchestration_chaos.py   # NEW: Chaos engineering
-│   ├── test_state_consistency.py               # NEW: Concurrency & state
-│   └── test_resource_boundaries.py             # NEW: Resource limits
+│   └── test_state_consistency.py               # NEW: Concurrency & state
 ├── functional/                    # Existing functional tests
 ├── end-to-end/                   # Existing E2E tests
 └── zen_test_improvements.md       # This documentation

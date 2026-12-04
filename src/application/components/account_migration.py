@@ -20,10 +20,6 @@ field id, ``dict | str`` for the activation result) — those are SDK
 boundary shapes, not mapping rows, so the Phase 7 typed-pipeline
 helpers do not apply. The migration is documented as out-of-scope for
 the typed mapping conversion and left otherwise untouched.
-
-(Cf. ``tempo_account_migration`` in this same package, which is a
-*different* migration handling Tempo Companies → OpenProject
-top-level projects; that one has its own module.)
 """
 
 from __future__ import annotations
