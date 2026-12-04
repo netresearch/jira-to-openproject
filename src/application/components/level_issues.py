@@ -1,4 +1,4 @@
-# Copyright (c) 2026 Netresearch DTT GmbH
+# Copyright (c) 2026 Lufox Digital GmbH
 # SPDX-License-Identifier: MIT
 
 """Select the Jira issues of a security level for its private sub-project (ADR-009, step 4).

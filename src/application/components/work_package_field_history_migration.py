@@ -1,4 +1,4 @@
-# Copyright (c) 2026 Netresearch DTT GmbH
+# Copyright (c) 2026 Lufox Digital GmbH
 # SPDX-License-Identifier: MIT
 
 """Keep each migrated issue's audience-safe Jira field changes as structured history.

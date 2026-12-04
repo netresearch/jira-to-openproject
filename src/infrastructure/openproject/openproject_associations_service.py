@@ -1,4 +1,4 @@
-# Copyright (c) 2024-2026 Netresearch DTT GmbH
+# Copyright (c) 2024-2026 Lufox Digital GmbH
 # SPDX-License-Identifier: MIT
 
 """Watcher + relation associations for the OpenProject Rails console.

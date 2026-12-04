@@ -12,7 +12,7 @@ We take security vulnerabilities seriously. If you discover a security issue, pl
 
 ### Preferred Method: GitHub Security Advisories
 
-1. Go to the [Security tab](https://github.com/netresearch/jira-to-openproject/security/advisories) of this repository
+1. Go to the [Security tab](https://github.com/lufox-digital/jira-to-openproject/security/advisories) of this repository
 2. Click "Report a vulnerability"
 3. Fill out the form with details about the vulnerability
 

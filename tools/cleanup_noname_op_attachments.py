@@ -1,9 +1,9 @@
-# Copyright (c) 2024-2026 Netresearch DTT GmbH
+# Copyright (c) 2024-2026 Lufox Digital GmbH
 # SPDX-License-Identifier: MIT
 
 """Delete legacy ``noname`` OP attachments left over from pre-#215 runs.
 
-Before [PR #215](https://github.com/netresearch/jira-to-openproject/pull/215),
+Before [PR #215](https://github.com/lufox-digital/jira-to-openproject/pull/215),
 the migration uploaded Jira attachments whose Jira-side filename was
 ``noname`` (or blank) under that raw filename. PR #215 changed both
 the upload pipeline and the recovery audit to convert

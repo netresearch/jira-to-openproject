@@ -446,7 +446,7 @@ Enterprise target for anything beyond a basic board.
 
 The optional native import above covers basic-board snapshots. Jira action
 semantics and native sprint handling in the main pipeline are tracked in
-[#260](https://github.com/netresearch/jira-to-openproject/issues/260#issuecomment-5100423937).
+[#260](https://github.com/lufox-digital/jira-to-openproject/issues/260#issuecomment-5100423937).
 
 **References**:
 - [OpenProject 17.3 release notes](https://www.openproject.org/docs/release-notes/17-3-0/) — sprints as independent objects

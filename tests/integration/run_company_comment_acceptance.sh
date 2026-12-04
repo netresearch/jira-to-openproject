@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Copyright (c) 2026 Netresearch DTT GmbH
+# Copyright (c) 2026 Lufox Digital GmbH
 # SPDX-License-Identifier: MIT
 # Recreate sampled Jira comments in a disposable Jira 9.12.3 and OpenProject 17.9.7 behind a
 # private CA, import them with j2o and j2o-comments, then check every test account's view.

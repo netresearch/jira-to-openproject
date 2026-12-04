@@ -1,4 +1,4 @@
--- Copyright (c) 2026 Netresearch DTT GmbH
+-- Copyright (c) 2026 Lufox Digital GmbH
 -- SPDX-License-Identifier: MIT
 -- Run with psql against a frozen PostgreSQL Jira snapshot. No comment text is selected.
 WITH by_issue AS (

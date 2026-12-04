@@ -42,10 +42,10 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 # ===== Stage 2: runtime =====
 FROM python:3-slim AS runtime
 
-LABEL maintainer="Netresearch DTT GmbH <sebastian.mendel@netresearch.de>" \
+LABEL maintainer="Lufox Digital GmbH <sebastian.mendel@lufox.de>" \
       org.opencontainers.image.title="jira-to-openproject" \
       org.opencontainers.image.description="Jira → OpenProject migration tool" \
-      org.opencontainers.image.source="https://github.com/netresearch/jira-to-openproject" \
+      org.opencontainers.image.source="https://github.com/lufox-digital/jira-to-openproject" \
       org.opencontainers.image.licenses="MIT"
 
 ENV PYTHONUNBUFFERED=1 \
