@@ -21,7 +21,7 @@ Regression tests for the chunked-fetch behaviour:
 from __future__ import annotations
 
 from types import SimpleNamespace
-from typing import Any
+from typing import TYPE_CHECKING, Any, cast
 from unittest.mock import MagicMock
 
 import pytest
@@ -32,16 +32,25 @@ import pytest
 try:
     from jira.exceptions import JIRAError
 except ImportError:
-    from jira import JIRAError  # type: ignore[no-redef]
+    from jira import JIRAError
 
 from src.infrastructure.jira.jira_issue_service import (
     _FETCH_BATCH_CHUNK_SIZE,
     JiraIssueService,
 )
 
+if TYPE_CHECKING:
+    from src.infrastructure.jira.jira_client import JiraClient
+
+
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
+
+
+def _service(client: object) -> JiraIssueService:
+    """Build the service around a test double of the Jira client."""
+    return JiraIssueService(cast("JiraClient", client))
 
 
 def _make_issue(key: str) -> SimpleNamespace:
@@ -127,7 +136,7 @@ def test_fetch_issues_batch_splits_large_input_into_chunks() -> None:
         return [_make_issue(k) for k in found]
 
     client = _make_client(search_side_effect=_search_side_effect)
-    service = JiraIssueService(client)  # type: ignore[arg-type]
+    service = _service(client)
 
     result = service._fetch_issues_batch(keys)
 
@@ -158,7 +167,7 @@ def test_fetch_issues_batch_small_input_single_call() -> None:
         return [_make_issue(k) for k in re.findall(r'"([^"]+)"', jql)]
 
     client = _make_client(search_side_effect=_search)
-    service = JiraIssueService(client)  # type: ignore[arg-type]
+    service = _service(client)
 
     result = service._fetch_issues_batch(keys)
 
@@ -193,7 +202,7 @@ def test_fetch_issues_batch_chunk_failure_returns_empty_for_that_chunk() -> None
         raise JIRAError("Simulated 401", 401, "http://jira.test/search?jql=...")
 
     client = _make_client(search_side_effect=_search)
-    service = JiraIssueService(client)  # type: ignore[arg-type]
+    service = _service(client)
 
     result = service._fetch_issues_batch(all_keys)
 
@@ -209,7 +218,7 @@ def test_fetch_issues_batch_chunk_failure_returns_empty_for_that_chunk() -> None
 def test_fetch_issues_batch_empty_input_returns_empty_dict() -> None:
     """Empty input must return an empty dict without calling ``search_issues``."""
     client = _make_client()
-    service = JiraIssueService(client)  # type: ignore[arg-type]
+    service = _service(client)
 
     result = service._fetch_issues_batch([])
 
@@ -237,7 +246,7 @@ def test_fetch_issues_batch_deduplicates_keys() -> None:
         return [_make_issue(k) for k in re.findall(r'"([^"]+)"', jql)]
 
     client = _make_client(search_side_effect=_search)
-    service = JiraIssueService(client)  # type: ignore[arg-type]
+    service = _service(client)
 
     result = service._fetch_issues_batch(["TEST-1", "TEST-1", "TEST-2"])
 
@@ -267,7 +276,7 @@ def test_fetch_single_chunk_includes_batch_num_in_error_log(
     import logging
 
     client = _make_client(search_side_effect=RuntimeError("simulated failure"))
-    service = JiraIssueService(client)  # type: ignore[arg-type]
+    service = _service(client)
 
     with caplog.at_level(logging.ERROR):
         result = service._fetch_single_chunk(
@@ -369,7 +378,7 @@ def test_request_too_long_chunk_is_split_and_retried(raiser: Any) -> None:
         raiser(414)("")  # invoke the side-effect to raise the 414
 
     client = _make_client(search_side_effect=_split_retry_side_effect(_reject, total_keys=len(keys)))
-    service = JiraIssueService(client)  # type: ignore[arg-type]
+    service = _service(client)
 
     result = service._fetch_single_chunk(keys, chunk_index=0, batch_num=0)
 
@@ -387,7 +396,7 @@ def test_auth_failure_is_not_labelled_url_length(raiser: Any, caplog: pytest.Log
     import logging
 
     client = _make_client(search_side_effect=raiser(401))
-    service = JiraIssueService(client)  # type: ignore[arg-type]
+    service = _service(client)
 
     with caplog.at_level(logging.WARNING):
         service._fetch_single_chunk(["TK-1", "TK-2"], chunk_index=0, batch_num=3)
@@ -416,7 +425,7 @@ def test_transient_401_is_retried_once_then_recovers() -> None:
         return [_make_issue(k) for k in re.findall(r'"([^"]+)"', jql)]
 
     client = _make_client(search_side_effect=_side_effect)
-    service = JiraIssueService(client)  # type: ignore[arg-type]
+    service = _service(client)
 
     result = service._fetch_single_chunk(["TK-1", "TK-2"], chunk_index=0, batch_num=0)
 
@@ -432,7 +441,7 @@ def test_persistent_401_dropped_after_retry(caplog: pytest.LogCaptureFixture) ->
     import logging
 
     client = _make_client(search_side_effect=_raise_handle_response_error(401))
-    service = JiraIssueService(client)  # type: ignore[arg-type]
+    service = _service(client)
 
     with caplog.at_level(logging.WARNING):
         result = service._fetch_single_chunk(["TK-1", "TK-2"], chunk_index=0, batch_num=1)
@@ -486,7 +495,7 @@ def test_fetch_issues_batch_logs_reconciliation_when_chunk_dropped(
         raise JIRAError("Simulated 401", 401, "https://jira.test/search?jql=...")
 
     client = _make_client(search_side_effect=_search)
-    service = JiraIssueService(client)  # type: ignore[arg-type]
+    service = _service(client)
 
     with caplog.at_level(logging.WARNING):
         result = service._fetch_issues_batch(all_keys)
@@ -515,7 +524,7 @@ def test_fetch_issues_batch_no_reconciliation_log_when_complete(
         return [_make_issue(k) for k in re.findall(r'"([^"]+)"', jql)]
 
     client = _make_client(search_side_effect=_search)
-    service = JiraIssueService(client)  # type: ignore[arg-type]
+    service = _service(client)
 
     with caplog.at_level(logging.WARNING):
         result = service._fetch_issues_batch(keys)
@@ -545,7 +554,7 @@ def test_get_issue_watchers_includes_server_dc_key() -> None:
             ),
         ],
     )
-    service = JiraIssueService(client)  # type: ignore[arg-type]
+    service = _service(client)
 
     result = service.get_issue_watchers("TK-1")
 

@@ -7,6 +7,7 @@ import hashlib
 import hmac
 import os
 import stat
+from typing import TYPE_CHECKING, cast
 from unittest.mock import Mock
 
 import pytest
@@ -25,6 +26,9 @@ from tests.unit import test_level_work_packages as wp
 from tests.unit import test_sprint_epic_migration as sprints
 from tests.unit.test_level_work_packages import setup as level_work_package_setup  # noqa: F401  (fixture)
 from tests.unit.test_sprint_epic_migration import level_setup as sprint_level_setup  # noqa: F401  (fixture)
+
+if TYPE_CHECKING:
+    from src.infrastructure.openproject.openproject_client import OpenProjectClient
 
 # APP-12 and APP-14 are shared with the same two extra readers, APP-15 with another one.
 SHARED = {"APP-12": frozenset({43, 44}), "APP-14": frozenset({44, 43}), "APP-15": frozenset({45})}
@@ -307,17 +311,17 @@ def test_the_audience_token_is_keyed_and_stable():
     assert level_copy_id("41", TOKEN) == f"41:audience:{TOKEN}"
     for invalid in ([], [0], ["43"]):
         with pytest.raises(ValueError, match="audience"):
-            audience_token(invalid, KEY)
+            audience_token(invalid, KEY)  # ty: ignore[invalid-argument-type]  # deliberately invalid audiences
     for key in (b"", bytes(31), "0" * 32):
         with pytest.raises(ValueError, match="key"):
-            audience_token(PAIR, key)
+            audience_token(PAIR, key)  # ty: ignore[invalid-argument-type]  # deliberately invalid keys, incl. a str
 
 
 def test_the_version_writer_sends_only_the_token_and_adopts_only_the_same_one():
     client = versions._Answer({"versions": {"41": 1000, f"41:audience:{TOKEN}": 1001}, "changed": 0})
     audience = {"members": [41], "shares": {"APP-12": [43, 44]}}
     copies = sync_level_versions(
-        client,
+        cast("OpenProjectClient", client),
         (100, 7, audience),
         "https://jira.local",
         "APP",
@@ -344,7 +348,7 @@ def test_the_version_writer_refuses_copy_names_that_collide():
     client = versions._Answer({})
     with pytest.raises(ValueError, match="Ambiguous"):
         sync_level_versions(
-            client,
+            cast("OpenProjectClient", client),
             (100, 7, {"members": [], "shares": {}}),
             "https://jira.local",
             "APP",

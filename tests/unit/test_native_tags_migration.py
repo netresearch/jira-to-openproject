@@ -1,9 +1,15 @@
 # Copyright (c) 2024-2026 Lufox Digital GmbH
 # SPDX-License-Identifier: MIT
 
+from typing import TYPE_CHECKING, cast
+
 import pytest
 
 from src.application.components.native_tags_migration import NativeTagsMigration
+
+if TYPE_CHECKING:
+    from src.infrastructure.jira.jira_client import JiraClient
+    from src.infrastructure.openproject.openproject_client import OpenProjectClient
 
 
 class DummyFields:
@@ -53,7 +59,9 @@ def _mock_mappings(monkeypatch: pytest.MonkeyPatch):
 
 
 def test_native_tags_assigns_tags_to_work_packages():
-    mig = NativeTagsMigration(jira_client=DummyJira(), op_client=DummyOp())  # type: ignore[arg-type]
+    mig = NativeTagsMigration(
+        jira_client=cast("JiraClient", DummyJira()), op_client=cast("OpenProjectClient", DummyOp())
+    )
     ex = mig._extract()
     mp = mig._map(ex)
     ld = mig._load(mp)

@@ -1,10 +1,21 @@
 # Copyright (c) 2024-2026 Lufox Digital GmbH
 # SPDX-License-Identifier: MIT
 
+from typing import TYPE_CHECKING, cast
+
 import pytest
 
 from src.application.components.attachment_provenance_migration import AttachmentProvenanceMigration
 from src.models import ComponentResult
+
+if TYPE_CHECKING:
+    from src.infrastructure.jira.jira_client import JiraClient
+    from src.infrastructure.openproject.openproject_client import OpenProjectClient
+
+
+def _migration(jira: object, op: object) -> AttachmentProvenanceMigration:
+    """Build the migration with test doubles standing in for the real clients."""
+    return AttachmentProvenanceMigration(jira_client=cast("JiraClient", jira), op_client=cast("OpenProjectClient", op))
 
 
 class DummyAtt:
@@ -72,7 +83,7 @@ def _mock_mappings(monkeypatch: pytest.MonkeyPatch):
 
 
 def test_attachment_provenance_updates_author_and_timestamp():
-    mig = AttachmentProvenanceMigration(jira_client=DummyJira(), op_client=DummyOp())  # type: ignore[arg-type]
+    mig = _migration(DummyJira(), DummyOp())
     # Use _extract_batch (the actual extraction method) — _extract is not
     # implemented for this custom-run() migration.
     items = mig._extract_batch(["PRJ-1", "PRJ-2"])
@@ -103,7 +114,7 @@ def test_attachment_provenance_fails_loud_on_empty_wp_mapping(
 
     monkeypatch.setattr(cfg, "mappings", EmptyMappings(), raising=False)
 
-    mig = AttachmentProvenanceMigration(jira_client=DummyJira(), op_client=DummyOp())  # type: ignore[arg-type]
+    mig = _migration(DummyJira(), DummyOp())
     result = mig.run()
 
     assert result.success is False, result
@@ -136,7 +147,7 @@ def test_attachment_provenance_fails_loud_on_legacy_int_only_mapping(
 
     monkeypatch.setattr(cfg, "mappings", LegacyIntMappings(), raising=False)
 
-    mig = AttachmentProvenanceMigration(jira_client=DummyJira(), op_client=DummyOp())  # type: ignore[arg-type]
+    mig = _migration(DummyJira(), DummyOp())
     result = mig.run()
 
     assert result.success is False, result

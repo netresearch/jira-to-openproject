@@ -5,6 +5,7 @@
 """Tests for the configuration loader."""
 
 import os
+from typing import Any
 from unittest.mock import patch
 
 import pytest
@@ -17,9 +18,9 @@ class ConfigLoaderTestHelper:
 
     def create_test_config(self, env_vars: dict, **overrides) -> dict:
         """Create a test configuration with environment variable values."""
-        config = {
+        config: dict[str, Any] = {
             "jira": {
-                "server": env_vars["J2O_JIRA_SERVER"],
+                "url": env_vars["J2O_JIRA_SERVER"],
                 "username": env_vars["J2O_JIRA_USERNAME"],
                 "api_token": env_vars["J2O_JIRA_API_TOKEN"],
                 "project_key": env_vars["J2O_JIRA_PROJECT_KEY"],
@@ -34,10 +35,10 @@ class ConfigLoaderTestHelper:
             },
         }
 
-        # Apply overrides using dot notation (e.g., "jira.server")
+        # Apply overrides using dot notation (e.g., "jira.url")
         for key, value in overrides.items():
             sections = key.split(".")
-            target = config
+            target: dict[str, Any] = config
             for section in sections[:-1]:
                 target = target[section]
             target[sections[-1]] = value
@@ -99,7 +100,7 @@ def test_config_loader_loads_from_config_file(
         config_loader = ConfigLoader()
 
     # Assert
-    assert config_loader.config["jira"]["server"] == test_config["jira"]["server"]
+    assert config_loader.config["jira"]["url"] == test_config["jira"]["url"]
     mock_load_db.assert_called_once()
 
 
@@ -121,10 +122,10 @@ def test_config_loader_loads_from_environment(
     with patch.dict(os.environ, test_env, clear=True):
         config_loader = ConfigLoader()
         # Manually set the config after applying env overrides
-        config_loader.config["jira"]["server"] = test_env["J2O_JIRA_SERVER"]
+        config_loader.config["jira"]["url"] = test_env["J2O_JIRA_SERVER"]
 
     # Assert - the environment overrides should set these values
-    assert config_loader.config["jira"]["server"] == test_env["J2O_JIRA_SERVER"]
+    assert config_loader.config["jira"]["url"] == test_env["J2O_JIRA_SERVER"]
     mock_load_db.assert_called_once()
 
 
@@ -166,7 +167,7 @@ def test_config_loader_file_overrides_environment(
     # Arrange
     file_config = config_helper.create_test_config(
         test_env,
-        **{"jira.server": "https://file-jira.example.com"},
+        **{"jira.url": "https://file-jira.example.com"},
     )
     mock_load_yaml.return_value = file_config
 
@@ -177,7 +178,7 @@ def test_config_loader_file_overrides_environment(
         config_loader = ConfigLoader()
 
     # Assert
-    assert config_loader.config["jira"]["server"] == "https://file-jira.example.com"
+    assert config_loader.config["jira"]["url"] == "https://file-jira.example.com"
     mock_load_db.assert_called_once()
 
 

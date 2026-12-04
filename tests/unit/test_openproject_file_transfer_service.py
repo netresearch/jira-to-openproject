@@ -14,6 +14,7 @@ paths (``/tmp/...``) the temp file would never be cleaned up, leading to
 from __future__ import annotations
 
 from pathlib import Path
+from typing import cast
 from unittest.mock import MagicMock
 
 import pytest
@@ -31,6 +32,11 @@ def service() -> OpenProjectFileTransferService:
     return OpenProjectFileTransferService(client)
 
 
+def _ssh_execute(service: OpenProjectFileTransferService) -> MagicMock:
+    """The MagicMock the fixture installed as ``ssh_client.execute_command``."""
+    return cast("MagicMock", service._client.ssh_client.execute_command)
+
+
 class TestCleanupScriptFilesMode2:
     """Mode 2 (``(local_path, remote_path)``) must use docker exec for the remote side."""
 
@@ -45,7 +51,7 @@ class TestCleanupScriptFilesMode2:
         assert not local_file.exists(), "local script file should have been unlinked"
 
         # Remote cleanup MUST go through docker exec, not raw ssh `rm`.
-        ssh_calls = service._client.ssh_client.execute_command.call_args_list
+        ssh_calls = _ssh_execute(service).call_args_list
         assert len(ssh_calls) == 1, f"expected 1 ssh execute_command call, got {len(ssh_calls)}"
         cmd = ssh_calls[0][0][0]
         assert cmd.startswith("docker exec "), (
@@ -63,7 +69,7 @@ class TestCleanupScriptFilesMode2:
         service.cleanup_script_files(local_file, None)
 
         assert not local_file.exists()
-        service._client.ssh_client.execute_command.assert_not_called()
+        _ssh_execute(service).assert_not_called()
 
     def test_remote_path_is_shell_quoted(self, service: OpenProjectFileTransferService, tmp_path: Path) -> None:
         """A remote path with shell metacharacters must be safely quoted."""
@@ -75,7 +81,7 @@ class TestCleanupScriptFilesMode2:
 
         service.cleanup_script_files(local_file, remote_file)
 
-        cmd = service._client.ssh_client.execute_command.call_args[0][0]
+        cmd = _ssh_execute(service).call_args[0][0]
         # shlex.quote either single-quotes or escapes; either way the path
         # should not appear unquoted.
         assert "/tmp/dir with spaces/file.rb" not in cmd or "'/tmp/dir with spaces/file.rb'" in cmd, (
@@ -85,4 +91,4 @@ class TestCleanupScriptFilesMode2:
 
 def test_name_only_cleanup_skips_untracked_remote_files(service: OpenProjectFileTransferService) -> None:
     service.cleanup_script_files(["script1.rb", "script2.rb"])
-    service._client.ssh_client.execute_command.assert_not_called()
+    _ssh_execute(service).assert_not_called()

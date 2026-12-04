@@ -18,6 +18,7 @@ from __future__ import annotations
 import logging
 import tempfile
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 from unittest.mock import MagicMock
 
@@ -935,15 +936,7 @@ class TestJiraServerProbeOrder:
                 "displayName": "Björn Marten",
             },
         )()
-        comment = type(
-            "Comment",
-            (),
-            {
-                "id": "39281",
-                "author": author,
-                "body": "some body",
-            },
-        )()
+        comment = SimpleNamespace(id="39281", author=author, body="some body")
 
         class FakeJiraClient:
             @staticmethod

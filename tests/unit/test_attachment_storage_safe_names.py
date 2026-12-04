@@ -5,11 +5,21 @@
 
 from pathlib import Path
 from types import SimpleNamespace
+from typing import TYPE_CHECKING, cast
 
 import pytest
 
 from src.application.components.attachment_recovery_migration import AttachmentRecoveryMigration
 from src.application.components.attachments_migration import AttachmentsMigration, storage_safe_attachment_name
+
+if TYPE_CHECKING:
+    from src.infrastructure.jira.jira_client import JiraClient
+    from src.infrastructure.openproject.openproject_client import OpenProjectClient
+
+
+def _migration(jira: object, op: object) -> AttachmentsMigration:
+    """Build the migration with test doubles standing in for the real clients."""
+    return AttachmentsMigration(jira_client=cast("JiraClient", jira), op_client=cast("OpenProjectClient", op))
 
 
 class _RecordingClient:
@@ -65,7 +75,7 @@ def test_every_character_the_rails_guard_refuses_is_replaced() -> None:
 
 def test_the_stored_name_is_safe_and_the_mapping_keeps_the_jira_name() -> None:
     client = _RecordingClient()
-    migration = AttachmentsMigration(jira_client=SimpleNamespace(), op_client=client)  # type: ignore[arg-type]
+    migration = _migration(SimpleNamespace(), client)
     ops = [
         {"jira_key": "PRJ-1", "work_package_id": 12, "filename": "notes (18;18).html", "container_path": "/s/0"},
         {"jira_key": "PRJ-1", "work_package_id": 12, "filename": "notes (18_18).html", "container_path": "/s/1"},
@@ -76,6 +86,7 @@ def test_the_stored_name_is_safe_and_the_mapping_keeps_the_jira_name() -> None:
     assert result.success
     # The file whose own name is "notes (18_18).html" keeps it; the renamed file yields.
     assert [op["filename"] for op in client.sent] == ["notes (18_18) (2).html", "notes (18_18).html"]
+    assert isinstance(result.data, dict)
     assert result.data["attachment_mapping"]["PRJ-1"] == {
         "notes (18_18) (2).html": 500,
         "notes (18;18).html": 500,
@@ -85,7 +96,7 @@ def test_the_stored_name_is_safe_and_the_mapping_keeps_the_jira_name() -> None:
 
 def test_a_duplicate_suffix_on_a_shortened_name_stays_within_255_bytes() -> None:
     client = _RecordingClient()
-    migration = AttachmentsMigration(jira_client=SimpleNamespace(), op_client=client)  # type: ignore[arg-type]
+    migration = _migration(SimpleNamespace(), client)
     ops = [
         {"jira_key": "PRJ-1", "work_package_id": 12, "filename": "x" * 300 + ";.txt", "container_path": "/s/0"},
         {"jira_key": "PRJ-1", "work_package_id": 12, "filename": "x" * 300 + "_.txt", "container_path": "/s/1"},
@@ -103,7 +114,7 @@ def test_staged_file_names_stay_below_the_component_limit(tmp_path: Path) -> Non
     source.write_bytes(b"data")
     transfers: list[Path] = []
     client = SimpleNamespace(transfer_file_to_container=lambda local, remote: transfers.append(remote))
-    migration = AttachmentsMigration(jira_client=SimpleNamespace(), op_client=client)  # type: ignore[arg-type]
+    migration = _migration(SimpleNamespace(), client)
     op = {"jira_key": "PRJ-1", "work_package_id": 12, "filename": "y" * 255, "local_path": source.as_posix()}
 
     staged = migration._transfer_attachments([op], Path("/private/stage"))
@@ -119,7 +130,7 @@ def test_the_recovery_audit_expects_the_stored_name() -> None:
     ]
 
     entries = AttachmentRecoveryMigration._attachment_entries(
-        SimpleNamespace(_read_attr=AttachmentRecoveryMigration._read_attr),  # type: ignore[arg-type]
+        cast("AttachmentRecoveryMigration", SimpleNamespace(_read_attr=AttachmentRecoveryMigration._read_attr)),
         attachments,
     )
 

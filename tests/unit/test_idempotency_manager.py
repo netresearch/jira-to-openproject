@@ -134,7 +134,7 @@ class TestIdempotencyKeyManager:
             assert not self.manager._is_valid_key(key)
 
         # None should not raise TypeError - the implementation just returns False
-        assert not self.manager._is_valid_key(None)
+        assert not self.manager._is_valid_key(None)  # ty: ignore[invalid-argument-type]  # deliberate None input
 
     @patch("redis.Redis.from_url")
     def test_redis_connection_success(self, mock_redis) -> None:
@@ -239,6 +239,7 @@ class TestIdempotencyKeyManager:
         # Seed fakeredis directly so the fast-path GET in atomic_get_or_set
         # finds the key and returns it without invoking the factory.
         cache_key = f"{self.manager.key_prefix}existing-key"
+        assert self.manager._redis_client is not None
         self.manager._redis_client.set(cache_key, json.dumps(existing_data), ex=3600)
 
         result = self.manager.atomic_get_or_set("existing-key", lambda: {"new": "data"})
@@ -397,6 +398,8 @@ class TestIdempotencyKeyManager:
         result1 = manager1.get_cached_result("shared-key")
         result2 = manager2.get_cached_result("shared-key")
 
+        assert result1.value is not None
+        assert result2.value is not None
         assert result1.value["app"] == 1
         assert result2.value["app"] == 2
 
@@ -410,6 +413,7 @@ class TestIdempotencyKeyManager:
 
         retrieved = self.manager.get_cached_result("large-payload")
         assert retrieved.found
+        assert retrieved.value is not None
         assert len(retrieved.value["items"]) == 10000
 
 

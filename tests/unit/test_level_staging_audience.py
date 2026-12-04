@@ -4,6 +4,7 @@
 """After the late access grant the level stages accept exactly the readers' rows (ADR-012)."""
 
 import json
+from typing import TYPE_CHECKING, cast
 from unittest.mock import Mock
 
 import pytest
@@ -19,6 +20,9 @@ from tests.unit import test_simpletasks_migration as tasks
 from tests.unit.test_level_work_packages import STATE, issue, level_issues
 from tests.unit.test_level_work_packages import setup as level_work_package_setup  # noqa: F401  (fixture)
 from tests.unit.test_security_level_access import grant as access_grant  # noqa: F401  (fixture)
+
+if TYPE_CHECKING:
+    from src.infrastructure.openproject.openproject_client import OpenProjectClient
 
 NOBODY = {"members": [], "shares": {}}
 READERS = Audience(
@@ -169,7 +173,7 @@ def test_security_level_projects_accepts_an_existing_sub_project_of_readers(monk
     existing = {"id": 9, "identifier": "app_level_10000", "public": False, "parent_id": 7}
     for member_ids, success in (([41], True), ([41, 99], False)):
         target = FakeOpenProject(projects=[existing | {"members": len(member_ids), "member_ids": member_ids}])
-        result = SecurityLevelProjectsMigration(jira_client=Mock(), op_client=target).run()
+        result = SecurityLevelProjectsMigration(jira_client=Mock(), op_client=cast("OpenProjectClient", target)).run()
         assert result.success is success
         assert target.finds()[0]["audience"] == {"members": [41], "shares": {}}
         assert target.creations() == []

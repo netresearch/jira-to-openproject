@@ -1,10 +1,16 @@
 # Copyright (c) 2024-2026 Lufox Digital GmbH
 # SPDX-License-Identifier: MIT
 
+from typing import TYPE_CHECKING, cast
+
 import pytest
 
 from src.application.components.priority_migration import PriorityMigration
 from tests.helpers.rails_writes import answer, unguarded
+
+if TYPE_CHECKING:
+    from src.infrastructure.jira.jira_client import JiraClient
+    from src.infrastructure.openproject.openproject_client import OpenProjectClient
 
 
 class DummyJira:
@@ -58,7 +64,7 @@ def _map_store(monkeypatch: pytest.MonkeyPatch):
             self._maps[name] = mapping
 
     from src import config
-    from src import mappings as _m  # type: ignore
+    from src import mappings as _m
 
     # Patch both the Mappings class and the config.mappings instance
     monkeypatch.setattr(_m, "Mappings", DummyMappings)
@@ -71,7 +77,7 @@ def test_priority_migration_creates_and_updates(monkeypatch: pytest.MonkeyPatch)
 
     # No enhanced client patching needed; DummyJira provides batch_get_issues
 
-    mig = PriorityMigration(jira_client=jira, op_client=op)  # type: ignore[arg-type]
+    mig = PriorityMigration(jira_client=cast("JiraClient", jira), op_client=cast("OpenProjectClient", op))
     ex = mig._extract()
     mp = mig._map(ex)
     ld = mig._load(mp)
@@ -124,7 +130,7 @@ def test_priority_migration_load_with_numeric_outer_keys(monkeypatch: pytest.Mon
             return {k: v for k, v in issues.items() if k in keys}
 
     op = DummyOp()
-    mig = PriorityMigration(jira_client=NumericJira(), op_client=op)  # type: ignore[arg-type]
+    mig = PriorityMigration(jira_client=cast("JiraClient", NumericJira()), op_client=cast("OpenProjectClient", op))
     ex = mig._extract()
     mp = mig._map(ex)
     ld = mig._load(mp)

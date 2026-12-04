@@ -12,10 +12,10 @@ from unittest.mock import Mock, patch
 import pytest
 
 try:
-    from jira.resources import Issue  # type: ignore
+    from jira.resources import Issue
 except ImportError, AttributeError:  # pragma: no cover - fallback when jira package layout changes
 
-    class Issue:  # type: ignore[misc]
+    class Issue:
         pass
 
 
@@ -93,7 +93,7 @@ class TestPaginationImplementation:
     def test_iter_project_issues_project_not_found(self) -> None:
         """Test that project not found errors are handled gracefully."""
         # Mock the project check to fail
-        self.migration.jira_client.jira.project.side_effect = Exception(
+        self.mock_jira_client.jira.project.side_effect = Exception(
             "Project not found",
         )
 
@@ -147,7 +147,7 @@ class TestPaginationImplementation:
         mock_issue1.raw = {}
 
         # Mock the projects call
-        self.migration.jira_client.get_projects.return_value = [
+        self.mock_jira_client.get_projects.return_value = [
             {"key": "TEST1"},
             {"key": "TEST2"},
         ]
@@ -164,7 +164,7 @@ class TestPaginationImplementation:
                 result = self.migration._get_current_entities_for_type("issues")
 
                 # Verify projects were fetched
-                self.migration.jira_client.get_projects.assert_called_once()
+                self.mock_jira_client.get_projects.assert_called_once()
                 # Result contains processed issues
                 assert isinstance(result, list)
 

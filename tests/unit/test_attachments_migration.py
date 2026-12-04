@@ -4,11 +4,21 @@
 import os
 import re
 from pathlib import Path
+from typing import TYPE_CHECKING, cast
 
 import pytest
 
 from src.application.components.attachments_migration import AttachmentsMigration
 from src.models import ComponentResult
+
+if TYPE_CHECKING:
+    from src.infrastructure.jira.jira_client import JiraClient
+    from src.infrastructure.openproject.openproject_client import OpenProjectClient
+
+
+def _migration(jira: object, op: object) -> AttachmentsMigration:
+    """Build the migration with test doubles standing in for the real clients."""
+    return AttachmentsMigration(jira_client=cast("JiraClient", jira), op_client=cast("OpenProjectClient", op))
 
 
 class DummyAtt:
@@ -134,7 +144,7 @@ def _mock_mappings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
 
 
 def test_attachments_migration_end_to_end(tmp_path: Path):
-    mig = AttachmentsMigration(jira_client=DummyJira(), op_client=DummyOp())  # type: ignore[arg-type]
+    mig = _migration(DummyJira(), DummyOp())
     # Build extracted attachment data directly — _extract() is a legacy no-op;
     # the real run() uses _extract_batch() which returns this format.
     att_data = {
@@ -183,7 +193,7 @@ def test_attachments_migration_fails_loud_on_empty_wp_mapping(
 
     monkeypatch.setattr(cfg, "mappings", EmptyMappings(), raising=False)
 
-    mig = AttachmentsMigration(jira_client=DummyJira(), op_client=DummyOp())  # type: ignore[arg-type]
+    mig = _migration(DummyJira(), DummyOp())
     result = mig.run()
 
     assert result.success is False, f"Empty WP mapping must fail loud, not silently succeed. Got: {result}"
@@ -216,7 +226,7 @@ def test_attachments_migration_fails_loud_on_legacy_int_only_mapping(
 
     monkeypatch.setattr(cfg, "mappings", LegacyIntMappings(), raising=False)
 
-    mig = AttachmentsMigration(jira_client=DummyJira(), op_client=DummyOp())  # type: ignore[arg-type]
+    mig = _migration(DummyJira(), DummyOp())
     result = mig.run()
 
     assert result.success is False, result
@@ -284,7 +294,7 @@ def test_extract_batch_derives_filename_for_empty_or_noname(
                 ],
             )
 
-    mig = AttachmentsMigration(jira_client=_BatchJira(), op_client=DummyOp())  # type: ignore[arg-type]
+    mig = _migration(_BatchJira(), DummyOp())
     result = mig._extract_batch(["NRS-1"])
     items = result.get("NRS-1", [])
     # All four attachments processed; empty/noname/whitespace get
@@ -332,7 +342,7 @@ def test_extract_batch_skips_when_no_id_and_no_filename(
                 search_issues=lambda *_a, **_kw: [_FakeIssue()],
             )
 
-    mig = AttachmentsMigration(jira_client=_BatchJira(), op_client=DummyOp())  # type: ignore[arg-type]
+    mig = _migration(_BatchJira(), DummyOp())
     result = mig._extract_batch(["NRS-1"])
     # The single attachment is skipped because there's no id to derive
     # a filename from; the issue key drops out entirely.
@@ -346,12 +356,14 @@ def test_load_preserves_source_digest_and_display_name_across_private_transfer()
     import hashlib
 
     client = DummyOp()
-    migration = AttachmentsMigration(jira_client=DummyJira(), op_client=client)
+    migration = _migration(DummyJira(), client)
     data = {"PRJ-1": [{"id": "77", "filename": "Review copy (2).txt", "size": 7, "url": "http://example/source"}]}
     mapped = migration._map(ComponentResult(success=True, data={"attachments": data}))
+    assert isinstance(mapped.data, dict)
     source = Path(mapped.data["ops"][0]["local_path"])
     expected = hashlib.sha256(source.read_bytes()).hexdigest()
     assert migration._load(mapped).success
+    assert client.last_input is not None
     assert client.last_input[0]["filename"] == "Review copy (2).txt"
     assert client.last_input[0]["digest"] == expected
     assert Path(client.last_input[0]["container_path"]).name != client.last_input[0]["filename"]
@@ -399,7 +411,7 @@ def test_extract_batch_increments_extract_no_url_when_url_missing(
                 ],
             )
 
-    mig = AttachmentsMigration(jira_client=_Jira(), op_client=DummyOp())  # type: ignore[arg-type]
+    mig = _migration(_Jira(), DummyOp())
     mig._extract_batch(["NRS-1"])
     assert mig._loss_counters["extract_no_url"] == 2, dict(mig._loss_counters)
 
@@ -421,7 +433,7 @@ def test_run_resets_loss_counters_at_start(monkeypatch: pytest.MonkeyPatch):
 
     monkeypatch.setattr(cfg, "mappings", _EmptyMappings(), raising=False)
 
-    mig = AttachmentsMigration(jira_client=DummyJira(), op_client=DummyOp())  # type: ignore[arg-type]
+    mig = _migration(DummyJira(), DummyOp())
     # Seed pre-existing counters as if from a previous invocation.
     mig._loss_counters["extract_no_url"] = 99
     mig._loss_counters["load_transfer_failed"] = 7
@@ -466,7 +478,7 @@ def test_load_logs_sample_when_rails_returns_per_op_errors(
             }
 
     op = _ErrOp()
-    mig = AttachmentsMigration(jira_client=DummyJira(), op_client=op)  # type: ignore[arg-type]
+    mig = _migration(DummyJira(), op)
     att_data = {
         "PRJ-1": [
             {"id": "1", "filename": "a.txt", "size": 1, "url": "http://example/a"},
@@ -509,7 +521,7 @@ def test_run_raises_op_attachment_max_size_then_restores(
     op = DummyOp()
     op.attachment_max_kb = 5120  # OP default
     jira = DummyJira()
-    mig = AttachmentsMigration(jira_client=jira, op_client=op)  # type: ignore[arg-type]
+    mig = _migration(jira, op)
 
     # Make the per-project loop a no-op so we just exercise the
     # bump/restore wrap.
@@ -543,7 +555,7 @@ def test_run_skips_bump_when_cap_already_high_enough(
 
     op = DummyOp()
     op.attachment_max_kb = 2_000_000  # already higher than target
-    mig = AttachmentsMigration(jira_client=DummyJira(), op_client=op)  # type: ignore[arg-type]
+    mig = _migration(DummyJira(), op)
     monkeypatch.setattr(
         mig,
         "_run_per_project_loop",
@@ -667,7 +679,7 @@ def test_disambiguate_per_wp_only(monkeypatch: pytest.MonkeyPatch):
     idempotency is per-WP, so cross-WP "collisions" aren't real.
     """
     op = DummyOp()
-    mig = AttachmentsMigration(jira_client=DummyJira(), op_client=op)  # type: ignore[arg-type]
+    mig = _migration(DummyJira(), op)
     ops = [
         {"work_package_id": 1, "filename": "a.png", "jira_key": "K-1", "container_path": "/x1"},
         {"work_package_id": 2, "filename": "a.png", "jira_key": "K-2", "container_path": "/x2"},
@@ -705,7 +717,7 @@ def test_load_treats_non_dict_data_as_failure_not_silent_pass(tmp_path: Path):
             }
 
     op = _MalformedDataOp()
-    mig = AttachmentsMigration(jira_client=DummyJira(), op_client=op)  # type: ignore[arg-type]
+    mig = _migration(DummyJira(), op)
     # Bind ``attachment_dir`` to the per-test ``tmp_path`` so the
     # ``_map`` call writes its scratch files under pytest's
     # auto-cleaned tmp tree, not the repo's default ``data/attachments``
@@ -742,7 +754,7 @@ def test_load_treats_non_list_results_as_failure_not_silent_pass(tmp_path: Path)
             }
 
     op = _MalformedListsOp()
-    mig = AttachmentsMigration(jira_client=DummyJira(), op_client=op)  # type: ignore[arg-type]
+    mig = _migration(DummyJira(), op)
     mig.attachment_dir = tmp_path  # see parallel comment in the previous test
     att_data = {
         "PRJ-1": [{"id": "1", "filename": "a.txt", "size": 1, "url": "http://example/a"}],
@@ -763,7 +775,7 @@ def test_prepare_op_uses_attachment_id_to_disambiguate_local_path(tmp_path: Path
     bytes. Per PR #224 review.
     """
     op = DummyOp()
-    mig = AttachmentsMigration(jira_client=DummyJira(), op_client=op)  # type: ignore[arg-type]
+    mig = _migration(DummyJira(), op)
     mig.attachment_dir = tmp_path
 
     item_a = {"id": "100", "filename": "image.png", "size": 1, "url": "http://example/a"}
@@ -785,7 +797,7 @@ def test_prepare_op_uses_attachment_id_to_disambiguate_local_path(tmp_path: Path
 
 
 def test_absent_rails_envelope_marks_batch_incomplete():
-    migration = AttachmentsMigration(jira_client=DummyJira(), op_client=DummyOp())  # type: ignore[arg-type]
+    migration = _migration(DummyJira(), DummyOp())
     assert migration._attachment_rows(None, 3) is None
     assert migration._loss_counters["load_rails_status_not_success"] == 3
 
@@ -804,7 +816,7 @@ def test_writer_withholds_mapping_when_an_acknowledgement_is_missing_or_differen
 
     client = DummyOp()
     client.execute_script_with_data = Mock(return_value={"status": "success", "data": {"results": rows, "errors": []}})
-    migration = AttachmentsMigration(jira_client=DummyJira(), op_client=client)
+    migration = _migration(DummyJira(), client)
     op = {"jira_key": "PRJ-1", "work_package_id": 12, "filename": "source.txt", "container_path": "/private/staged"}
     result = migration._attach_files([op])
     assert not result.success
@@ -813,14 +825,16 @@ def test_writer_withholds_mapping_when_an_acknowledgement_is_missing_or_differen
     assert result.data == {"attachment_mapping": {}}
 
 
-def test_attachment_comparison_uses_issue_inventory_and_confirmed_digest():
+def test_attachment_comparison_uses_issue_inventory_and_confirmed_digest(monkeypatch):
     from types import SimpleNamespace
 
     from src.utils.scoped_receipts import ScopedReceipts
 
     jira = DummyJira()
-    jira.jira = SimpleNamespace(search_issues=lambda *a, **k: list(jira.issues.values()))
-    mig = AttachmentsMigration(jira_client=jira, op_client=DummyOp())
+    monkeypatch.setattr(
+        jira, "jira", SimpleNamespace(search_issues=lambda *a, **k: list(jira.issues.values())), raising=False
+    )
+    mig = _migration(jira, DummyOp())
     mig._receipts = ScopedReceipts(jira.issues)
     mig._extract_batch(list(jira.issues))
     assert mig._receipts.counts() == {"PRJ": {"source": 3}}
@@ -845,7 +859,7 @@ def test_attachment_comparison_uses_issue_inventory_and_confirmed_digest():
 
 
 def test_failed_source_refresh_cannot_turn_cached_bytes_into_a_digest_receipt(monkeypatch):
-    mig = AttachmentsMigration(jira_client=DummyJira(), op_client=DummyOp())
+    mig = _migration(DummyJira(), DummyOp())
     cached = mig.attachment_dir / "7_cached.txt"
     cached.write_bytes(b"previous source")
     monkeypatch.setattr(mig, "_download_attachment", lambda *_: None)

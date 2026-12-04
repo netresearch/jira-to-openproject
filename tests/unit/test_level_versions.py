@@ -6,6 +6,7 @@
 import base64
 import json
 from types import SimpleNamespace
+from typing import TYPE_CHECKING, cast
 from unittest.mock import Mock
 
 import pytest
@@ -17,6 +18,10 @@ from tests.unit.test_level_attachments import LEVEL_MAP, LIVE
 from tests.unit.test_level_attachments import LIGHT as LEVEL_SEARCH
 from tests.unit.test_level_work_packages import SUB_PROJECT, level_issues
 from tests.unit.test_level_work_packages import setup as level_work_package_setup  # noqa: F401  (fixture)
+
+if TYPE_CHECKING:
+    from src.infrastructure.jira.jira_client import JiraClient
+    from src.infrastructure.openproject.openproject_client import OpenProjectClient
 
 COMPONENTS = {"versions": VersionsMigration, "affects": AffectsVersionsMigration}
 FIELDS = {"versions": "project,security,fixVersions", "affects": "project,security,versions"}
@@ -144,7 +149,7 @@ def _run(level_setup, component, *, live=None, moved=(), omitted=(), ordinary=No
     mappings.set_mapping = lambda name, value: (writes.append(name), original(name, value))
     jira = FakeJira(moved, omitted, unrestricted_fails)
     op = FakeOpenProject(live, SECOND_LIVE if second_level else None, members)
-    migration = COMPONENTS[component](jira_client=jira, op_client=op)
+    migration = COMPONENTS[component](jira_client=cast("JiraClient", jira), op_client=cast("OpenProjectClient", op))
     results = [migration.run() for _ in range(runs)]
     return SimpleNamespace(result=results[-1], results=results, jira=jira, op=op, writes=writes, mappings=mappings)
 
@@ -394,7 +399,9 @@ def test_level_version_writer_checks_the_parent_and_the_memberless_sub_project()
 
     client = _Answer({"versions": {"41": 1000}, "changed": 1})
     audience = {"members": [41], "shares": {"APP-12": [43]}}
-    assert sync_level_versions(client, (100, 7, audience), "https://jira.local/", "APP", [CATALOGUE[0]]) == {"41": 1000}
+    assert sync_level_versions(
+        cast("OpenProjectClient", client), (100, 7, audience), "https://jira.local/", "APP", [CATALOGUE[0]]
+    ) == {"41": 1000}
     (script,) = client.scripts
     assert _payload(script) == {
         "project": 100,
@@ -435,7 +442,11 @@ def test_level_version_writer_rejects_an_incomplete_answer(answer):
     client = _Answer(answer)
     with pytest.raises(ValueError, match="Incomplete"):
         sync_level_versions(
-            client, (100, 7, {"members": [], "shares": {}}), "https://jira.local", "APP", [CATALOGUE[0]]
+            cast("OpenProjectClient", client),
+            (100, 7, {"members": [], "shares": {}}),
+            "https://jira.local",
+            "APP",
+            [CATALOGUE[0]],
         )
 
 
@@ -444,8 +455,8 @@ def test_level_affected_versions_check_the_parent_origin():
 
     client = _Answer({"updated": 1, "native": True})
     payload = {"project": 100, "parent_id": 7, "key": "APP", "jira_project_id": "10", "source": "https://jira.local"}
-    write_observed_versions(client, {**payload, "field": 555, "issues": []}, level=True)
-    write_observed_versions(client, {**payload, "field": 555, "issues": []})
+    write_observed_versions(cast("OpenProjectClient", client), {**payload, "field": 555, "issues": []}, level=True)
+    write_observed_versions(cast("OpenProjectClient", client), {**payload, "field": 555, "issues": []})
     level, ordinary = client.scripts
     assert "owner.custom_values" in level
     assert "owner.custom_values" not in ordinary
@@ -467,7 +478,9 @@ def test_level_copies_through_the_component_runner_reach_their_mapping_file(
         real.set_mapping(name, value)
     monkeypatch.setattr(cfg, "mappings", real)
     jira, op = FakeJira(), FakeOpenProject()
-    result = _invoke_component(component, COMPONENTS[component](jira_client=jira, op_client=op))
+    result = _invoke_component(
+        component, COMPONENTS[component](jira_client=cast("JiraClient", jira), op_client=cast("OpenProjectClient", op))
+    )
     assert result.success, result
     assert result.details["security_level"] == {"work_packages": 2, "refused": 0}
     saved = json.loads((store / "security_level_version_mapping.json").read_text())

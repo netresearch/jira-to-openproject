@@ -79,7 +79,7 @@ class TestFixtureArchitecture:
             )
 
             # CRITICAL: Attach the mock config to the migrator instance
-            migrator.config = mock_config
+            migrator.config = mock_config  # ty: ignore[missing-attribute]  # the migrator has no config attribute; asserted below
 
             # Clean cache setup - no file system dependencies
             migrator.enhanced_user_mappings = {}

@@ -71,7 +71,7 @@ def test_attachments_migration_transfers_files(tmp_path, monkeypatch, dummy_mapp
 
     # Mock _extract_batch (called by run() via _process_batch_end_to_end)
     # — run() does NOT call _extract()
-    migration._extract_batch = MagicMock(  # type: ignore[attr-defined]
+    migration._extract_batch = MagicMock(
         return_value={
             "KEY-1": [
                 {
@@ -89,7 +89,7 @@ def test_attachments_migration_transfers_files(tmp_path, monkeypatch, dummy_mapp
         path.write_bytes(b"content")
         return path
 
-    migration._download_attachment = MagicMock(side_effect=fake_download)  # type: ignore[attr-defined]
+    migration._download_attachment = MagicMock(side_effect=fake_download)
 
     result = migration.run()
 
@@ -115,7 +115,7 @@ def test_attachment_provenance_updates_metadata(tmp_path, monkeypatch, dummy_map
 
     # Mock _extract_batch (called by run() in per-project loop)
     # — run() does NOT call _extract()
-    migration._extract_batch = MagicMock(  # type: ignore[attr-defined]
+    migration._extract_batch = MagicMock(
         return_value=[
             {
                 "jira_key": "KEY-1",
@@ -125,7 +125,7 @@ def test_attachment_provenance_updates_metadata(tmp_path, monkeypatch, dummy_map
             },
         ],
     )
-    migration._resolve_user_id = MagicMock(return_value=99)  # type: ignore[attr-defined]
+    migration._resolve_user_id = MagicMock(return_value=99)
 
     result = migration.run()
 
@@ -145,7 +145,7 @@ def test_time_entry_zero_created_guard(monkeypatch, tmp_path):
     op_client.rails_client = object()
 
     migration = TimeEntryMigration(jira_client=jira_client, op_client=op_client)
-    migration._load_migrated_work_packages = MagicMock(return_value=[{"jira_key": "KEY-1", "work_package_id": 101}])  # type: ignore[attr-defined]
+    migration._load_migrated_work_packages = MagicMock(return_value=[{"jira_key": "KEY-1", "work_package_id": 101}])
     migration.time_entry_migrator = MagicMock()
     migration.time_entry_migrator.migrate_time_entries_for_issues.return_value = {
         "status": "success",

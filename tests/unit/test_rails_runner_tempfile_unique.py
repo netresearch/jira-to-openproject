@@ -14,6 +14,7 @@ reporting project"). A per-call random token makes the path collision-free.
 
 from __future__ import annotations
 
+from typing import cast
 from unittest.mock import MagicMock
 
 import pytest
@@ -38,8 +39,9 @@ def test_same_second_calls_get_unique_container_paths(monkeypatch: pytest.Monkey
     monkeypatch.setattr(_time, "time", lambda: 1000.0)
 
     svc = _service_capturing_container_path()
-    path1 = svc.execute_query_to_json_file("query one")
-    path2 = svc.execute_query_to_json_file("query two")
+    # The fake client echoes the container path in place of the parsed JSON.
+    path1 = cast("str", svc.execute_query_to_json_file("query one"))
+    path2 = cast("str", svc.execute_query_to_json_file("query two"))
 
     assert "j2o_query_" in path1
     assert path1.endswith(".json")

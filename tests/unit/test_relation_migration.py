@@ -2,16 +2,21 @@
 # SPDX-License-Identifier: MIT
 
 from types import SimpleNamespace
+from typing import TYPE_CHECKING, cast
 from unittest.mock import MagicMock
 
 import pytest
 
 from src.application.components.relation_migration import RelationMigration
 
+if TYPE_CHECKING:
+    from src.infrastructure.jira.jira_client import JiraClient
+    from src.infrastructure.openproject.openproject_client import OpenProjectClient
+
 
 class DummyOpClient:
     def __init__(self) -> None:
-        self.created: list[tuple[int, int, str]] = []
+        self.created: list[tuple[int, int, str | None]] = []
         self.relations: set[tuple[int, int]] = set()
 
     def find_relation(self, a: int, b: int):
@@ -35,6 +40,11 @@ class DummyOpClient:
             else:
                 skipped += 1
         return {"created": created, "skipped": skipped, "failed": 0}
+
+
+def _migration(jira: object, op: DummyOpClient) -> RelationMigration:
+    """Build the migration around the Jira and OpenProject test doubles."""
+    return RelationMigration(jira_client=cast("JiraClient", jira), op_client=cast("OpenProjectClient", op))
 
 
 @pytest.fixture(autouse=True)
@@ -110,7 +120,7 @@ def test_run_skips_when_already_exists(monkeypatch: pytest.MonkeyPatch, _map_sto
         def batch_get_issues(self, keys):
             return issues
 
-    rm = RelationMigration(jira_client=DummyJira(), op_client=op)  # type: ignore[arg-type]
+    rm = _migration(DummyJira(), op)
 
     res = rm.run()
     assert res.details["created"] == 0
@@ -128,7 +138,7 @@ def test_run_creates_with_swap(monkeypatch: pytest.MonkeyPatch, _map_store):
         def batch_get_issues(self, keys):
             return issues
 
-    rm = RelationMigration(jira_client=DummyJira(), op_client=op)  # type: ignore[arg-type]
+    rm = _migration(DummyJira(), op)
 
     res = rm.run()
     assert op.created == [(20, 10, "blocks")]
@@ -151,7 +161,7 @@ def test_run_result_includes_runner_count_keys(_map_store):
         def batch_get_issues(self, keys):
             return issues
 
-    rm = RelationMigration(jira_client=DummyJira(), op_client=op)  # type: ignore[arg-type]
+    rm = _migration(DummyJira(), op)
     res = rm.run()
 
     # Required keys for the runner to report real numbers
@@ -183,7 +193,7 @@ def test_run_skip_reasons_target_wp_unmigrated(_map_store):
         def batch_get_issues(self, keys):
             return issues
 
-    rm = RelationMigration(jira_client=DummyJira(), op_client=op)  # type: ignore[arg-type]
+    rm = _migration(DummyJira(), op)
     res = rm.run()
 
     breakdown = res.details["skip_reasons"]
@@ -202,7 +212,7 @@ def test_run_skip_reasons_link_type_unmapped(_map_store):
         def batch_get_issues(self, keys):
             return issues
 
-    rm = RelationMigration(jira_client=DummyJira(), op_client=op)  # type: ignore[arg-type]
+    rm = _migration(DummyJira(), op)
     res = rm.run()
 
     breakdown = res.details["skip_reasons"]
@@ -225,7 +235,7 @@ def test_run_skip_reasons_breakdown_sums_to_total_skipped(_map_store):
         def batch_get_issues(self, keys):
             return issues
 
-    rm = RelationMigration(jira_client=DummyJira(), op_client=op)  # type: ignore[arg-type]
+    rm = _migration(DummyJira(), op)
     res = rm.run()
 
     breakdown = res.details["skip_reasons"]
@@ -250,7 +260,7 @@ def test_run_skip_reasons_empty_dict_when_all_succeed(_map_store):
         def batch_get_issues(self, keys):
             return issues
 
-    rm = RelationMigration(jira_client=DummyJira(), op_client=op)  # type: ignore[arg-type]
+    rm = _migration(DummyJira(), op)
     res = rm.run()
 
     breakdown = res.details["skip_reasons"]

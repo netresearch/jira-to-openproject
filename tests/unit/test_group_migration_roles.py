@@ -6,21 +6,28 @@
 from __future__ import annotations
 
 from types import SimpleNamespace
+from typing import TYPE_CHECKING, cast
 
 import pytest
 
 from src.application.components.group_migration import GroupMigration
+
+if TYPE_CHECKING:
+    from src.display import ExtendedLogger
 
 pytestmark = pytest.mark.unit
 
 
 def _create_migration():
     migration = GroupMigration.__new__(GroupMigration)
-    migration.logger = SimpleNamespace(
-        debug=lambda *args, **kwargs: None,
-        info=lambda *args, **kwargs: None,
-        warning=lambda *args, **kwargs: None,
-        error=lambda *args, **kwargs: None,
+    migration.logger = cast(
+        "ExtendedLogger",
+        SimpleNamespace(
+            debug=lambda *args, **kwargs: None,
+            info=lambda *args, **kwargs: None,
+            warning=lambda *args, **kwargs: None,
+            error=lambda *args, **kwargs: None,
+        ),
     )
     return migration
 

@@ -14,6 +14,7 @@ Each test seeds the smallest realistic metrics dict required to trip
 
 from __future__ import annotations
 
+from types import SimpleNamespace
 from typing import Any
 
 from tools.audit_migrated_project import _classify
@@ -712,7 +713,7 @@ def test_fetch_jira_attachment_count_skips_issues_without_fields_attr(monkeypatc
             self.jira = _FakeUnderlying()
 
     fake_module = types.ModuleType("src.infrastructure.jira.jira_client")
-    fake_module.JiraClient = _FakeJiraClient  # type: ignore[attr-defined]
+    fake_module.JiraClient = _FakeJiraClient  # ty: ignore[missing-attribute]  # fake module injected into sys.modules
     monkeypatch.setitem(_sys.modules, "src.infrastructure.jira.jira_client", fake_module)
 
     from tools.audit_migrated_project import _fetch_jira_attachment_count
@@ -765,7 +766,7 @@ def test_fetch_jira_watcher_count_skips_issues_without_fields_attr(monkeypatch) 
             self.jira = _FakeUnderlying()
 
     fake_module = types.ModuleType("src.infrastructure.jira.jira_client")
-    fake_module.JiraClient = _FakeJiraClient  # type: ignore[attr-defined]
+    fake_module.JiraClient = _FakeJiraClient  # ty: ignore[missing-attribute]  # fake module injected into sys.modules
     monkeypatch.setitem(_sys.modules, "src.infrastructure.jira.jira_client", fake_module)
 
     from tools.audit_migrated_project import _fetch_jira_watcher_count
@@ -815,7 +816,7 @@ def test_fetch_jira_attachment_count_paginates_when_server_caps_maxresults(monke
             self.jira = _FakeUnderlying()
 
     fake_module = types.ModuleType("src.infrastructure.jira.jira_client")
-    fake_module.JiraClient = _FakeJiraClient  # type: ignore[attr-defined]
+    fake_module.JiraClient = _FakeJiraClient  # ty: ignore[missing-attribute]  # fake module injected into sys.modules
     monkeypatch.setitem(_sys.modules, "src.infrastructure.jira.jira_client", fake_module)
 
     from tools.audit_migrated_project import _fetch_jira_attachment_count
@@ -1077,7 +1078,7 @@ def test_fetch_jira_watcher_count_handles_dict_and_object_watches(monkeypatch) -
             self.jira = _FakeUnderlying()
 
     fake_module = types.ModuleType("src.infrastructure.jira.jira_client")
-    fake_module.JiraClient = _FakeJiraClient  # type: ignore[attr-defined]
+    fake_module.JiraClient = _FakeJiraClient  # ty: ignore[missing-attribute]  # fake module injected into sys.modules
     monkeypatch.setitem(_sys.modules, "src.infrastructure.jira.jira_client", fake_module)
 
     from tools.audit_migrated_project import _fetch_jira_watcher_count
@@ -1166,10 +1167,10 @@ class _FakeJiraIssue:
 
 def _link_obj(*, outward_key: str | None = None, inward_key: str | None = None) -> Any:
     """Object-shape link with optional outward/inward target key."""
-    link = type("L", (), {})()
-    link.outwardIssue = type("O", (), {"key": outward_key})() if outward_key else None
-    link.inwardIssue = type("I", (), {"key": inward_key})() if inward_key else None
-    return link
+    return SimpleNamespace(
+        outwardIssue=type("O", (), {"key": outward_key})() if outward_key else None,
+        inwardIssue=type("I", (), {"key": inward_key})() if inward_key else None,
+    )
 
 
 def _link_dict(*, outward_key: str | None = None, inward_key: str | None = None) -> dict[str, Any]:

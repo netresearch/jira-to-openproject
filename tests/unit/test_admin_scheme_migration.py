@@ -10,9 +10,20 @@ loud-fail behaviour when the OP client raises during user assignment.
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING, cast
+
 import pytest
 
 from src.application.components.admin_scheme_migration import AdminSchemeMigration
+
+if TYPE_CHECKING:
+    from src.infrastructure.jira.jira_client import JiraClient
+    from src.infrastructure.openproject.openproject_client import OpenProjectClient
+
+
+def _migration(jira: object, op: object) -> AdminSchemeMigration:
+    """Build the migration with test doubles standing in for the real clients."""
+    return AdminSchemeMigration(jira_client=cast("JiraClient", jira), op_client=cast("OpenProjectClient", op))
 
 
 class DummyJira:
@@ -100,7 +111,7 @@ def test_admin_scheme_migration_end_to_end_creates_user_and_group_assignments(
 ) -> None:
     """Happy path: one user role, one group role, plus an unmapped role skip."""
     op = DummyOp()
-    mig = AdminSchemeMigration(jira_client=DummyJira(), op_client=op)  # type: ignore[arg-type]
+    mig = _migration(DummyJira(), op)
 
     extracted = mig._extract()
     mapped = mig._map(extracted)
@@ -139,7 +150,7 @@ def test_admin_scheme_migration_skips_projects_without_op_mapping(
 
     monkeypatch.setattr(cfg, "mappings", EmptyProjectMappings(), raising=False)
 
-    mig = AdminSchemeMigration(jira_client=DummyJira(), op_client=DummyOp())  # type: ignore[arg-type]
+    mig = _migration(DummyJira(), DummyOp())
     extracted = mig._extract()
 
     assert extracted.success is True
@@ -171,7 +182,7 @@ def test_admin_scheme_migration_run_refreshes_group_mapping_when_empty(
 
     op = DummyOp()
     op.refresh_groups = [{"id": 99, "name": "devs"}]
-    mig = AdminSchemeMigration(jira_client=DummyJira(), op_client=op)  # type: ignore[arg-type]
+    mig = _migration(DummyJira(), op)
 
     result = mig.run()
 
@@ -185,7 +196,7 @@ def test_admin_scheme_migration_load_propagates_user_assignment_errors(
 ) -> None:
     """When OP returns success=False on a user assignment, _load fails loud."""
     op = DummyOp(fail_user_assign=True)
-    mig = AdminSchemeMigration(jira_client=DummyJira(), op_client=op)  # type: ignore[arg-type]
+    mig = _migration(DummyJira(), op)
 
     extracted = mig._extract()
     mapped = mig._map(extracted)

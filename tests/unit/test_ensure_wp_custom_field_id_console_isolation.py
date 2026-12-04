@@ -28,7 +28,7 @@ can no longer reach the integer conversion.
 from __future__ import annotations
 
 import logging
-from typing import Any
+from typing import TYPE_CHECKING, Any, cast
 
 import pytest
 
@@ -36,6 +36,9 @@ from src.infrastructure.exceptions import RecordNotFoundError
 from src.infrastructure.openproject.openproject_custom_field_service import (
     OpenProjectCustomFieldService,
 )
+
+if TYPE_CHECKING:
+    from src.infrastructure.openproject.openproject_client import OpenProjectClient
 
 # The verbatim contaminated buffer from issue #260 (resolutions run). A naked
 # ``int()`` of this raises ``ValueError`` — which is exactly the crash.
@@ -86,7 +89,7 @@ def test_contaminated_console_buffer_does_not_break_cf_id_resolution() -> None:
     contaminated ``execute_query`` buffer is never fed to ``int()``.
     """
     client = _FakeClient(json_result={"id": 42, "field_format": "string"})
-    service = OpenProjectCustomFieldService(client)
+    service = OpenProjectCustomFieldService(cast("OpenProjectClient", client))
 
     cf_id = service.ensure_wp_custom_field_id("J2O Resolution", "string")
 
@@ -100,7 +103,7 @@ def test_contaminated_console_buffer_does_not_break_cf_id_resolution() -> None:
 def test_cf_id_is_int_even_when_json_returns_string_id() -> None:
     """The id is coerced to ``int`` (Rails ``as_json`` may emit it as text)."""
     client = _FakeClient(json_result={"id": "57", "field_format": "text"})
-    service = OpenProjectCustomFieldService(client)
+    service = OpenProjectCustomFieldService(cast("OpenProjectClient", client))
 
     assert service.ensure_wp_custom_field_id("J2O Labels", "text") == 57
 
@@ -114,6 +117,6 @@ def test_creation_failure_returns_zero_not_raise(json_result: Any) -> None:
     must preserve that falsy-on-failure contract rather than raising.
     """
     client = _FakeClient(json_result=json_result)
-    service = OpenProjectCustomFieldService(client)
+    service = OpenProjectCustomFieldService(cast("OpenProjectClient", client))
 
     assert service.ensure_wp_custom_field_id("J2O Votes", "int") == 0

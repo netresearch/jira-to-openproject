@@ -69,7 +69,7 @@ def test_from_dict_extra_fields_are_ignored() -> None:
 
 
 def test_alias_accepts_both_camel_and_snake() -> None:
-    via_alias = JiraUser(accountId="X", displayName="Y")  # type: ignore[call-arg]
+    via_alias = JiraUser(accountId="X", displayName="Y")
     via_field = JiraUser(account_id="X", display_name="Y")
 
     assert via_alias.account_id == via_field.account_id == "X"

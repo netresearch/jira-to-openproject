@@ -5,6 +5,7 @@
 
 import json
 from types import SimpleNamespace
+from typing import TYPE_CHECKING, cast
 from unittest.mock import Mock
 
 import pytest
@@ -14,6 +15,11 @@ from tests.unit.test_level_attachments import LIGHT as LEVEL_SEARCH
 from tests.unit.test_level_attachments import LIVE
 from tests.unit.test_level_work_packages import level_issues
 from tests.unit.test_level_work_packages import setup as level_work_package_setup  # noqa: F401  (fixture)
+
+if TYPE_CHECKING:
+    from src.infrastructure.jira.jira_client import JiraClient
+    from src.infrastructure.openproject.openproject_client import OpenProjectClient
+    from src.mappings.mappings import Mappings
 
 ORDINARY = {
     "1": {"jira_key": "APP-1", "openproject_id": 500, "project_key": "APP"},
@@ -61,7 +67,7 @@ def _run(level_setup, *, live=None, ordinary=None, level_map=None, cache=None, r
     )
     jira.get_issue_watchers.return_value = [{"name": "alice"}]
     op = FakeOpenProject(live)
-    migration = WatcherMigration(jira_client=jira, op_client=op)
+    migration = WatcherMigration(jira_client=jira, op_client=cast("OpenProjectClient", op))
     results = [migration.run() for _ in range(runs)]
     return SimpleNamespace(
         result=results[-1] if results else None, results=results, jira=jira, op=op, mappings=mappings
@@ -243,9 +249,12 @@ def test_extra_readers_may_watch_their_shared_work_package_only(monkeypatch):
     migration._level = LevelWorkPackages(
         work_packages={"APP-12": 902, "APP-10": 900}, targets={"APP-12": target, "APP-10": static}
     )
-    migration.jira_client = SimpleNamespace(get_issue_watchers=lambda key: [{"name": "alice"}, {"name": "guest"}])
-    migration.mappings = SimpleNamespace(
-        get_mapping=lambda name: {"alice": {"openproject_id": 5}, "guest": {"openproject_id": 7}}
+    migration.jira_client = cast(
+        "JiraClient", SimpleNamespace(get_issue_watchers=lambda key: [{"name": "alice"}, {"name": "guest"}])
+    )
+    migration.mappings = cast(
+        "Mappings",
+        SimpleNamespace(get_mapping=lambda name: {"alice": {"openproject_id": 5}, "guest": {"openproject_id": 7}}),
     )
     monkeypatch.setitem(cfg.migration_config, "security_level_readers", "readers.json")
     rows = migration._level_watchers(Counter())

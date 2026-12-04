@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 import pytest
 
@@ -24,7 +24,8 @@ from src.mappings.mappings import Mappings
 from tests.utils.fake_mapping_repository import FakeMappingRepository
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from src.infrastructure.jira.jira_client import JiraClient
+    from src.infrastructure.openproject.openproject_client import OpenProjectClient
 
 
 # ── Fixtures ──────────────────────────────────────────────────────────────
@@ -424,7 +425,7 @@ class TestBaseMigrationInjection:
     def _quiet_clients(
         self,
         monkeypatch: pytest.MonkeyPatch,
-    ) -> Iterator[None]:
+    ) -> None:
         """Stub out the heavy clients so migrations construct cleanly.
 
         ``BaseMigration.__init__`` instantiates ``JiraClient`` /
@@ -445,7 +446,6 @@ class TestBaseMigrationInjection:
 
         monkeypatch.setattr(bm_mod, "JiraClient", _boom)
         monkeypatch.setattr(bm_mod, "OpenProjectClient", _boom)
-        return
 
     def test_priority_migration_reads_from_injected_repo(
         self,
@@ -474,8 +474,8 @@ class TestBaseMigrationInjection:
             pass
 
         mig = PriorityMigration(
-            jira_client=_Jira(),  # type: ignore[arg-type]
-            op_client=_Op(),  # type: ignore[arg-type]
+            jira_client=cast("JiraClient", _Jira()),
+            op_client=cast("OpenProjectClient", _Op()),
             mapping_repo=fake,
         )
 
@@ -503,8 +503,8 @@ class TestBaseMigrationInjection:
             pass
 
         mig = LabelsMigration(
-            jira_client=_Jira(),  # type: ignore[arg-type]
-            op_client=_Op(),  # type: ignore[arg-type]
+            jira_client=cast("JiraClient", _Jira()),
+            op_client=cast("OpenProjectClient", _Op()),
             mapping_repo=fake,
         )
 
@@ -542,8 +542,8 @@ class TestBaseMigrationInjection:
             pass
 
         mig = PriorityMigration(
-            jira_client=_Jira(),  # type: ignore[arg-type]
-            op_client=_Op(),  # type: ignore[arg-type]
+            jira_client=cast("JiraClient", _Jira()),
+            op_client=cast("OpenProjectClient", _Op()),
         )
 
         # No injection, no _repo on the Dummy → fresh JSON adapter.

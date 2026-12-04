@@ -5,6 +5,7 @@
 
 from collections import Counter
 from types import SimpleNamespace
+from typing import TYPE_CHECKING, cast
 from unittest.mock import Mock
 
 import pytest
@@ -16,6 +17,9 @@ from src.application.components.work_package_migration import WorkPackageMigrati
 from src.application.components.work_package_skeleton_migration import WorkPackageSkeletonMigration
 from src.infrastructure.jira.jira_client import JiraApiError
 from src.infrastructure.jira.jira_issue_service import JiraIssueService
+
+if TYPE_CHECKING:
+    from jira import Issue
 
 
 class Page(list):
@@ -47,8 +51,13 @@ def reader(request, monkeypatch):
         component = object.__new__(cls)
         component.jira_client = client
         component.logger = Mock()
-        component._project_latest_issue_ts = {}
-        read = component._iter_all_project_issues if kind == "incremental" else component.iter_project_issues
+        if isinstance(component, WorkPackageMigration):
+            component._project_latest_issue_ts = {}
+        if kind == "incremental":
+            assert isinstance(component, WorkPackageMigration)
+            read = component._iter_all_project_issues
+        else:
+            read = component.iter_project_issues
     return read, client.jira.search_issues
 
 
@@ -140,7 +149,8 @@ def test_attachment_search_covers_requested_keys_and_reports_omissions(missing):
 def test_paginated_dict_rows_cannot_repeat_an_earlier_nonadjacent_issue():
     from src.infrastructure.jira.issue_pagination import iter_issue_pages
 
-    pages = [[{"key": "X-1"}], [{"key": "X-2"}], [{"key": "X-1"}]]
+    # Dict rows stand in for Issue objects; the key check reads both shapes.
+    pages = cast("list[list[Issue]]", [[{"key": "X-1"}], [{"key": "X-2"}], [{"key": "X-1"}]])
     with pytest.raises(JiraApiError, match="duplicate issue"):
         list(iter_issue_pages("X", lambda offset, size: pages[offset], 1))
 

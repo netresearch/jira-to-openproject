@@ -1,10 +1,16 @@
 # Copyright (c) 2024-2026 Lufox Digital GmbH
 # SPDX-License-Identifier: MIT
 
+from typing import TYPE_CHECKING, cast
+
 import pytest
 
 from src.application.components.estimates_migration import EstimatesMigration
 from tests.helpers.rails_writes import answer, unguarded
+
+if TYPE_CHECKING:
+    from src.infrastructure.jira.jira_client import JiraClient
+    from src.infrastructure.openproject.openproject_client import OpenProjectClient
 
 
 class DummyTT:
@@ -68,7 +74,9 @@ def _mock_mappings(monkeypatch: pytest.MonkeyPatch):
 
 
 def test_estimates_migration_end_to_end():
-    mig = EstimatesMigration(jira_client=DummyJira(), op_client=DummyOp())  # type: ignore[arg-type]
+    mig = EstimatesMigration(
+        jira_client=cast("JiraClient", DummyJira()), op_client=cast("OpenProjectClient", DummyOp())
+    )
     ex = mig._extract()
     mp = mig._map(ex)
     ld = mig._load(mp)
@@ -79,10 +87,13 @@ def test_estimates_migration_end_to_end():
 
 
 def test_estimates_include_numeric_jira_ids_and_partial_updates():
-    migration = EstimatesMigration(jira_client=DummyJira(), op_client=DummyOp())
+    migration = EstimatesMigration(
+        jira_client=cast("JiraClient", DummyJira()), op_client=cast("OpenProjectClient", DummyOp())
+    )
     mapping = migration.mappings.get_mapping("work_package")
     mapping["801"] = {"jira_key": "PRJ-1", **mapping.pop("PRJ-1")}
     mapped = migration._map(migration._extract())
+    assert isinstance(mapped.data, dict)
     assert {"id": 2001, "estimated_hours": 2.0, "remaining_hours": 1.0} in mapped.data["updates"]
     # Rails answers for every guarded row but the last one.
     migration.op_client.batch_update_work_packages = lambda updates: answer(updates[:-1])

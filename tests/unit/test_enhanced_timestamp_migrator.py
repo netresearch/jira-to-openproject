@@ -870,24 +870,32 @@ class TestEnhancedTimestampMigrator:
         """Test timestamp migration report generation."""
         results = [
             TimestampMigrationResult(
-                success=True,
-                field_name="created_at",
-                jira_value="2023-10-15T10:00:00.000Z",
-                normalized_value="2023-10-15T10:00:00+00:00",
-                migration_method="direct",
+                jira_key="TEST-1",
+                extracted_timestamps={"created": "2023-10-15T10:00:00.000Z"},
+                migrated_timestamps={"created_at": "2023-10-15T10:00:00+00:00"},
+                rails_operations=[],
+                warnings=[],
+                errors=[],
+                status="success",
             ),
             TimestampMigrationResult(
-                success=False,
-                field_name="invalid_date",
-                jira_value="invalid",
-                error_message="Invalid timestamp format",
+                jira_key="TEST-2",
+                extracted_timestamps={"created": "invalid"},
+                migrated_timestamps={},
+                rails_operations=[],
+                warnings=[],
+                errors=["Invalid timestamp format"],
+                status="failed",
             ),
         ]
+        migrator_with_mocks.migration_results.update({result["jira_key"]: result for result in results})
 
         report = migrator_with_mocks.generate_timestamp_report()
 
         assert "summary" in report
         assert "total_issues" in report["summary"]
+        assert report["summary"]["total_issues"] == len(results)
+        assert report["summary"]["failed_migrations"] == 1
         # The report contains summary statistics, not specific strings
         assert report["summary"]["total_issues"] >= 0
 
@@ -903,13 +911,16 @@ class TestEnhancedTimestampMigrator:
 
         results = [
             TimestampMigrationResult(
-                success=True,
-                field_name="created_at",
-                jira_value="2023-10-15T10:00:00.000Z",
-                normalized_value="2023-10-15T10:00:00+00:00",
-                migration_method="direct",
+                jira_key="TEST-1",
+                extracted_timestamps={"created": "2023-10-15T10:00:00.000Z"},
+                migrated_timestamps={"created_at": "2023-10-15T10:00:00+00:00"},
+                rails_operations=[],
+                warnings=[],
+                errors=[],
+                status="success",
             ),
         ]
+        migrator_with_mocks.migration_results.update({result["jira_key"]: result for result in results})
 
         migrator_with_mocks.save_migration_results()
 

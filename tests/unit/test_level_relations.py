@@ -5,6 +5,7 @@
 
 import json
 from types import SimpleNamespace
+from typing import TYPE_CHECKING, cast
 from unittest.mock import Mock
 
 import pytest
@@ -14,6 +15,10 @@ from tests.unit.test_level_attachments import LIGHT as LEVEL_SEARCH
 from tests.unit.test_level_attachments import LIVE
 from tests.unit.test_level_work_packages import SUB_PROJECT, level_issues
 from tests.unit.test_level_work_packages import setup as level_work_package_setup  # noqa: F401  (fixture)
+
+if TYPE_CHECKING:
+    from src.infrastructure.jira.jira_client import JiraClient
+    from src.infrastructure.openproject.openproject_client import OpenProjectClient
 
 LINK_FIELDS = "project,security,issuelinks"
 LEVEL_OF = {10: "10000", 11: "10000", 12: "10000", 13: "10000", 20: "10001"}
@@ -131,7 +136,7 @@ def _run(level_setup, *, live=None, moved=(), omitted=(), ordinary=None, level_m
         (data / "jira_issues_cache.json").write_text(json.dumps(cache))
     jira = FakeJira(moved, omitted, links_fail)
     op = FakeOpenProject(live, SECOND_LIVE if second_level else None)
-    migration = RelationMigration(jira_client=jira, op_client=op)
+    migration = RelationMigration(jira_client=cast("JiraClient", jira), op_client=cast("OpenProjectClient", op))
     results = [migration.run() for _ in range(runs)]
     return SimpleNamespace(
         result=results[-1] if results else None, results=results, jira=jira, op=op, mappings=mappings

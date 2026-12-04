@@ -137,7 +137,7 @@ class TestAssertJsonResponse:
 
 
 @pytest.fixture
-def tempo_client(monkeypatch: pytest.MonkeyPatch) -> tuple[object, MagicMock]:
+def tempo_client(monkeypatch: pytest.MonkeyPatch) -> tuple[JiraClient, MagicMock]:
     """Build a minimal JiraClient with a stubbed _make_request / _session."""
     import time
 
@@ -156,7 +156,7 @@ def tempo_client(monkeypatch: pytest.MonkeyPatch) -> tuple[object, MagicMock]:
     # Track responses returned by both code paths the service uses.
     session_response = MagicMock()
     client.jira._session.get = MagicMock(return_value=session_response)
-    client._make_request = MagicMock(return_value=session_response)  # type: ignore[method-assign]
+    monkeypatch.setattr(client, "_make_request", MagicMock(return_value=session_response))
 
     return client, session_response
 
@@ -175,7 +175,7 @@ def _set_html_response(resp: MagicMock, *, status_code: int = 200) -> None:
 class TestTempoServiceSkipsOnHtml:
     def test_get_tempo_accounts_returns_empty_on_html(
         self,
-        tempo_client: tuple[object, MagicMock],
+        tempo_client: tuple[JiraClient, MagicMock],
         caplog: pytest.LogCaptureFixture,
     ) -> None:
         client, resp = tempo_client
@@ -190,7 +190,7 @@ class TestTempoServiceSkipsOnHtml:
 
     def test_get_tempo_customers_returns_empty_on_html(
         self,
-        tempo_client: tuple[object, MagicMock],
+        tempo_client: tuple[JiraClient, MagicMock],
         caplog: pytest.LogCaptureFixture,
     ) -> None:
         client, resp = tempo_client
@@ -203,7 +203,7 @@ class TestTempoServiceSkipsOnHtml:
 
     def test_get_tempo_work_logs_returns_empty_on_html(
         self,
-        tempo_client: tuple[object, MagicMock],
+        tempo_client: tuple[JiraClient, MagicMock],
         caplog: pytest.LogCaptureFixture,
     ) -> None:
         client, resp = tempo_client
@@ -214,7 +214,7 @@ class TestTempoServiceSkipsOnHtml:
 
     def test_get_tempo_accounts_returns_empty_on_404_html(
         self,
-        tempo_client: tuple[object, MagicMock],
+        tempo_client: tuple[JiraClient, MagicMock],
         caplog: pytest.LogCaptureFixture,
     ) -> None:
         """Tempo not installed → Jira may return 404 + HTML "page not found"."""
@@ -239,7 +239,7 @@ class TestTempoServiceSkipsOnHtmlAdditionalEndpoints:
 
     def test_get_tempo_account_links_for_project_returns_empty_on_html(
         self,
-        tempo_client: tuple[object, MagicMock],
+        tempo_client: tuple[JiraClient, MagicMock],
         caplog: pytest.LogCaptureFixture,
     ) -> None:
         client, resp = tempo_client
@@ -251,7 +251,7 @@ class TestTempoServiceSkipsOnHtmlAdditionalEndpoints:
 
     def test_get_tempo_work_attributes_returns_empty_on_html(
         self,
-        tempo_client: tuple[object, MagicMock],
+        tempo_client: tuple[JiraClient, MagicMock],
         caplog: pytest.LogCaptureFixture,
     ) -> None:
         client, resp = tempo_client
@@ -260,7 +260,7 @@ class TestTempoServiceSkipsOnHtmlAdditionalEndpoints:
             result = client.tempo.get_tempo_work_attributes()
         assert result == []
 
-    def test_project_worklogs_report_non_json_response(self, tempo_client: tuple[object, MagicMock]) -> None:
+    def test_project_worklogs_report_non_json_response(self, tempo_client: tuple[JiraClient, MagicMock]) -> None:
         client, resp = tempo_client
         _set_html_response(resp)
         with pytest.raises(JiraApiError, match="Failed to retrieve all Tempo work logs"):
@@ -268,7 +268,7 @@ class TestTempoServiceSkipsOnHtmlAdditionalEndpoints:
 
     def test_get_tempo_work_log_by_id_raises_on_html(
         self,
-        tempo_client: tuple[object, MagicMock],
+        tempo_client: tuple[JiraClient, MagicMock],
     ) -> None:
         """Single-record fetch deliberately re-raises — caller decides
         whether the missing service is fatal.

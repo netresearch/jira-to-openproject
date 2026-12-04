@@ -4,10 +4,14 @@
 """Remote links come from each issue's remotelink resource, never from a search (#501)."""
 
 from types import SimpleNamespace
+from typing import TYPE_CHECKING, cast
 
 import pytest
 
 from src.application.components.remote_links_migration import SECTION_TITLE, RemoteLinksMigration
+
+if TYPE_CHECKING:
+    from src.infrastructure.openproject.openproject_client import OpenProjectClient
 
 
 def _link(url, title=None):
@@ -76,7 +80,7 @@ def _mock_mappings(monkeypatch: pytest.MonkeyPatch):
 
 def _run(jira):
     op = DummyOp()
-    mig = RemoteLinksMigration(jira_client=jira, op_client=op)  # type: ignore[arg-type]
+    mig = RemoteLinksMigration(jira_client=jira, op_client=cast("OpenProjectClient", op))
     return mig._load(mig._map(mig._extract())), op
 
 

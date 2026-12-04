@@ -66,12 +66,12 @@ def _with_assignees(level_setup, monkeypatch, *, readers_file):
     jira, op = wp.fake_jira([issue(1)], level_search()), wp.FakeOpenProject()
     migration = wp.WorkPackageSkeletonMigration(jira_client=jira, op_client=op)
     migration._get_j2o_origin_key_cf_id = lambda: 5
-    migration._build_skeleton_payload = lambda source, project_id, _cf: {
-        "subject": source.fields.summary,
+    migration._build_skeleton_payload = lambda jira_issue, project_id, j2o_cf_id: {
+        "subject": jira_issue.fields.summary,
         "project_id": project_id,
-        "_jira_key": source.key,
-        "_jira_id": str(source.id),
-        "assigned_to_id": assignees[source.key],
+        "_jira_key": jira_issue.key,
+        "_jira_id": str(jira_issue.id),
+        "assigned_to_id": assignees[jira_issue.key],
     }
     result = migration.run()
     assert wp.searches(jira) == [UNRESTRICTED, UNRESTRICTED, LEVELS, LEVELS]
