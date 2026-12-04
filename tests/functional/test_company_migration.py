@@ -339,7 +339,7 @@ class TestCompanyMigration(unittest.TestCase):
 
             # Mock the necessary file operations
             with (
-                patch("builtins.open", unittest.mock.mock_open()),
+                patch("builtins.open", mock_open()),
                 patch("json.dump"),
                 patch("pathlib.Path.open"),
                 patch.object(self.company_migration, "_save_to_json"),

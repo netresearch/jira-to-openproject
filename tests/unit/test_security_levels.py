@@ -6,7 +6,7 @@
 import copy
 import json
 from types import SimpleNamespace
-from typing import ClassVar
+from typing import TYPE_CHECKING, ClassVar, cast
 
 import pytest
 from pyrage import x25519
@@ -14,6 +14,9 @@ from pyrage import x25519
 from src.comment_archive.transport import ArchiveError
 from src.infrastructure.jira import security_levels as sl
 from src.restricted_issues import all_projects, decrypt, main, migration_account
+
+if TYPE_CHECKING:
+    from src.comment_archive.transport import Endpoint
 
 pytestmark = pytest.mark.unit
 _JIRA = "https://jira.example.invalid"
@@ -223,7 +226,7 @@ class FakeJira:
 
 
 def scan(jira=None, account=_ACCOUNT):
-    return sl.scan_project(jira or FakeJira(), "DEMO", account)
+    return sl.scan_project(cast("sl.JiraReader", jira or FakeJira()), "DEMO", account)
 
 
 def by_key(inventory):
@@ -309,7 +312,7 @@ def test_rejects_contradicting_searches_and_ambiguous_grants():
             scan(jira)
     without_scheme = SimpleNamespace(url=_JIRA, **_none_with_issues())
     with pytest.raises(sl.SecurityLevelError, match="no security scheme"):
-        sl.scan_project(without_scheme, "NONE", _ACCOUNT)
+        sl.scan_project(cast("sl.JiraReader", without_scheme), "NONE", _ACCOUNT)
 
 
 def _none_with_issues():
@@ -329,14 +332,14 @@ def test_never_uses_the_endpoint_that_ignores_the_level():
 def test_migration_account_defaults_to_the_configured_jira_user(monkeypatch):
     jira = FakeJira()
     monkeypatch.setenv("J2O_JIRA_USERNAME", _ACCOUNT)
-    assert migration_account(jira, None) == _ACCOUNT
+    assert migration_account(cast("Endpoint", jira), None) == _ACCOUNT
     monkeypatch.setenv("J2O_JIRA_USERNAME", "placeholder")
     with pytest.raises(ArchiveError, match="not found"):
-        migration_account(jira, None)
+        migration_account(cast("Endpoint", jira), None)
     monkeypatch.delenv("J2O_JIRA_USERNAME")
     with pytest.raises(ArchiveError, match="J2O_JIRA_USERNAME"):
-        migration_account(jira, None)
-    assert migration_account(jira, _ACCOUNT) == _ACCOUNT
+        migration_account(cast("Endpoint", jira), None)
+    assert migration_account(cast("Endpoint", jira), _ACCOUNT) == _ACCOUNT
 
 
 def _cli(tmp_path, monkeypatch, jira):
@@ -443,10 +446,10 @@ def test_rejects_a_truncated_grant_page():
 
 def test_project_keys_may_start_with_a_digit():
     jira = SimpleNamespace(url=_JIRA, request=lambda *a, **kw: Response(404, {"errorMessages": ["none"]}))
-    assert sl.project_levels(jira, "1ABC") == []
+    assert sl.project_levels(cast("sl.JiraReader", jira), "1ABC") == []
     for key in ("abc", "A-B", "_AB", "1A/B"):
         with pytest.raises(sl.SecurityLevelError, match="project key"):
-            sl.project_levels(jira, key)
+            sl.project_levels(cast("sl.JiraReader", jira), key)
 
 
 def test_group_paging_stops_only_on_the_last_page():
@@ -456,17 +459,17 @@ def test_group_paging_stops_only_on_the_last_page():
     ]
     jira = SimpleNamespace(url=_JIRA, get=lambda path, params: pages[min(params["startAt"], 1)])
     with pytest.raises(sl.SecurityLevelError, match="Incomplete group page"):
-        sl.Directory(jira).group("leads")
+        sl.Directory(cast("sl.JiraReader", jira)).group("leads")
     pages[1] = {"startAt": 1, "isLast": True, "values": [_user("bob")]}
-    assert sl.Directory(jira).group("leads") == {"alice", "bob"}
+    assert sl.Directory(cast("sl.JiraReader", jira)).group("leads") == {"alice", "bob"}
 
 
 def test_single_user_reads_every_search_page(monkeypatch):
     monkeypatch.setattr(sl, "_USER_PAGE", _USER_CAP)
     with pytest.raises(sl.SecurityLevelError, match="exactly one Jira user"):
-        sl.Directory(FakeJira()).single_user("Paged Twin")
+        sl.Directory(cast("sl.JiraReader", FakeJira())).single_user("Paged Twin")
     jira = FakeJira()
-    assert sl.Directory(jira).single_user("Dana Sample") == "dana"
+    assert sl.Directory(cast("sl.JiraReader", jira)).single_user("Dana Sample") == "dana"
     assert [p["startAt"] for path, p in jira.calls if path == "/rest/api/2/user/search"] == [0, 2]
 
 
@@ -539,15 +542,15 @@ def test_archive_reads_worklogs_beyond_the_embedded_page(tmp_path, monkeypatch):
 
 def test_migration_account_must_own_the_token_and_answers_must_be_objects():
     with pytest.raises(ArchiveError, match="does not belong"):
-        migration_account(FakeJira(myself="someone"), _ACCOUNT)
+        migration_account(cast("Endpoint", FakeJira(myself="someone")), _ACCOUNT)
     jira = FakeJira()
     jira.answers["/rest/api/2/myself"] = [_ACCOUNT]
     with pytest.raises(ArchiveError, match="does not belong"):
-        migration_account(jira, _ACCOUNT)
+        migration_account(cast("Endpoint", jira), _ACCOUNT)
     jira = FakeJira()
     jira.answers["/rest/api/2/user"] = []
     with pytest.raises(ArchiveError, match="not found"):
-        migration_account(jira, _ACCOUNT)
+        migration_account(cast("Endpoint", jira), _ACCOUNT)
     scheme = FakeJira()
     scheme.answers["/rest/api/2/project/DEMO/issuesecuritylevelscheme"] = []
     with pytest.raises(sl.SecurityLevelError, match="Malformed issue security scheme"):
@@ -582,12 +585,12 @@ def test_other_readers_reject_non_object_answers():
     jira = FakeJira()
     jira.answers["/rest/api/2/search"] = []
     with pytest.raises(sl.SecurityLevelError, match="Malformed search total"):
-        sl.restricted_total(jira)
+        sl.restricted_total(cast("sl.JiraReader", jira))
     jira.answers["/rest/api/2/issue/104"] = []
     with pytest.raises(sl.SecurityLevelError, match="Malformed issue"):
-        sl.archived_issue(jira, "104")
+        sl.archived_issue(cast("sl.JiraReader", jira), "104")
     jira.answers["/rest/api/2/project"] = ["x"]
     with pytest.raises(ArchiveError, match="Malformed project list"):
-        all_projects(jira)
+        all_projects(cast("Endpoint", jira))
     with pytest.raises(sl.SecurityLevelError, match="Malformed user field value"):
         sl._user_names(["x"])

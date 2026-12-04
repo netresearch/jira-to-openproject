@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Any, cast
 from unittest.mock import MagicMock
 
 import pytest
@@ -63,7 +64,7 @@ def _make_mig(
     # "no_migrated_work_packages" skip path.
     import src.config as cfg
 
-    monkeypatch.setitem(cfg.jira_config, "projects", [])
+    monkeypatch.setitem(cast("dict[str, Any]", cfg.jira_config), "projects", [])
 
     jira = MagicMock()
     op = MagicMock()

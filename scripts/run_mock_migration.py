@@ -11,10 +11,15 @@ import asyncio
 import os
 from collections.abc import Iterable
 from pathlib import Path
+from typing import TYPE_CHECKING, cast
 from unittest.mock import patch
 
 from src import config
 from src.migration import run_migration
+
+if TYPE_CHECKING:
+    from src.mappings.mappings import Mappings
+    from src.type_definitions import ComponentName
 
 
 class FixtureMappings:
@@ -97,16 +102,15 @@ async def run_mock_migration(components: Iterable[str]) -> None:
     config.migration_config["no_backup"] = True
     config.migration_config["force"] = True
     config.migration_config["attachment_path"] = attachment_dir.as_posix()
-
     config.reset_mappings()
-    config._mappings = FixtureMappings()  # type: ignore[attr-defined]
+    config._mappings = cast("Mappings", FixtureMappings())
 
     with patch(
         "src.application.components.attachments_migration.AttachmentsMigration._download_attachment",
         lambda self, url, dest: dest.write_bytes(b"mock attachment content") or dest,
     ):
         result = await run_migration(
-            components=list(components),
+            components=cast("list[ComponentName]", list(components)),
             no_confirm=True,
         )
 

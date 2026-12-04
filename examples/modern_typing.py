@@ -197,6 +197,9 @@ def main() -> None:
 
     # Process data using modern type annotations
     results = processor.batch_process(data_sources)
+    if not isinstance(results, dict):
+        msg = "batch_process returns a mapping for the default output format"
+        raise TypeError(msg)
 
     # Filter results
     filtered_results = processor.filter_results(

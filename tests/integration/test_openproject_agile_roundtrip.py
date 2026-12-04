@@ -8,6 +8,7 @@ import os
 import subprocess
 from pathlib import Path
 from types import SimpleNamespace
+from typing import TYPE_CHECKING, cast
 from unittest.mock import Mock
 
 import pytest
@@ -25,6 +26,9 @@ from src.infrastructure.openproject.openproject_work_package_custom_field_servic
 )
 from src.infrastructure.openproject.openproject_work_package_service import OpenProjectWorkPackageService
 from src.utils.change_detector import ChangeDetector
+
+if TYPE_CHECKING:
+    from jira import Issue
 
 pytestmark = [pytest.mark.integration, pytest.mark.requires_docker]
 
@@ -84,11 +88,14 @@ def rails(tmp_path, request):
         stdout=subprocess.PIPE,
         text=True,
     ) as proc:
+        stdin, stdout = proc.stdin, proc.stdout
+        assert stdin is not None
+        assert stdout is not None
 
         def query(source, timeout=None):
-            proc.stdin.write(json.dumps(source) + "\n")
-            proc.stdin.flush()
-            for line in proc.stdout:
+            stdin.write(json.dumps(source) + "\n")
+            stdin.flush()
+            for line in stdout:
                 if line.startswith("J2O_RESULT "):
                     result = json.loads(line.removeprefix("J2O_RESULT "))
                     assert "error" not in result, result.get("error")
@@ -133,7 +140,7 @@ def rails(tmp_path, request):
         try:
             yield client, query
         finally:
-            proc.stdin.close()
+            stdin.close()
             proc.wait(timeout=30)
             if files:
                 subprocess.run(["docker", "exec", container, "rm", "-f", "--", *files], check=True, timeout=20)
@@ -180,6 +187,7 @@ def test_attachment_native_filename_download_and_repeat(rails, tmp_path):
         create = loader._attach_files([op])
         assert create.success
         assert create.updated == 1
+        assert isinstance(create.data, dict)
         attachment_id = create.data["attachment_mapping"]["DEMO-1"][required_name]
         again = loader._attach_files([op])
         assert again.success
@@ -191,6 +199,7 @@ def test_attachment_native_filename_download_and_repeat(rails, tmp_path):
             renamed = loader._attach_files([{**op, "filename": unsafe}])
             assert renamed.success
             assert renamed.updated == 1
+            assert isinstance(renamed.data, dict)
             names = renamed.data["attachment_mapping"]["DEMO-1"]
             assert names[unsafe] == names[stored]
             assert loader._attach_files([{**op, "filename": unsafe}]).updated == 0
@@ -462,7 +471,7 @@ def test_comment_readers_on_private_work_package(rails, monkeypatch):
     client.wp_content = OpenProjectWorkPackageContentService(client)
     client.bulk_create_work_package_activities.side_effect = client.wp_content.bulk_create_work_package_activities
     migration = WorkPackageContentMigration(jira_client=jira, op_client=client)
-    issue = SimpleNamespace(key="DEMO-1", fields=SimpleNamespace(description=None), raw={})
+    issue = cast("Issue", SimpleNamespace(key="DEMO-1", fields=SimpleNamespace(description=None), raw={}))
     with patch("src.infrastructure.jira.comment_audience.requests.Session") as factory:
         factory.return_value.__enter__.return_value.get.return_value = page(source[:4])
         for attempt in range(2):

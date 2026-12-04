@@ -60,16 +60,16 @@ def _mock_mappings(monkeypatch: pytest.MonkeyPatch) -> None:
                 "priority": {},
             }
 
-        def get_mapping(self, name: str):  # type: ignore[no-untyped-def]
+        def get_mapping(self, name: str):
             return self._m.get(name, {})
 
-        def set_mapping(self, name: str, value):  # type: ignore[no-untyped-def]
+        def set_mapping(self, name: str, value):
             self._m[name] = value
 
     monkeypatch.setattr(cfg, "mappings", DummyMappings(), raising=False)
 
 
-def _build_mig(tmp_path: Path):  # type: ignore[no-untyped-def]
+def _build_mig(tmp_path: Path):
     from src.application.components.work_package_skeleton_migration import (
         WorkPackageSkeletonMigration,
     )

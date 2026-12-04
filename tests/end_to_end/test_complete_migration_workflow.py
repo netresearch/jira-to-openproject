@@ -25,11 +25,11 @@ from src.migration import create_backup, run_migration
 from src.models.component_results import ComponentResult
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import Generator
 
 
 @contextlib.contextmanager
-def _isolated_global_mappings(data_dir: Path) -> Iterator[Mappings]:
+def _isolated_global_mappings(data_dir: Path) -> Generator[Mappings]:
     """Swap ``config.mappings`` for a tmp-scoped instance and restore on exit.
 
     ``Mappings.set_mapping`` writes through to ``data_dir`` on disk —

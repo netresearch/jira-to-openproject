@@ -1,9 +1,13 @@
 # Copyright (c) 2024-2026 Lufox Digital GmbH
 # SPDX-License-Identifier: MIT
 
+from typing import TYPE_CHECKING, cast
 from unittest.mock import MagicMock
 
 from src.utils.time_entry_migrator import TimeEntryMigrator
+
+if TYPE_CHECKING:
+    from src.infrastructure.jira.jira_client import JiraClient
 
 
 class DummyJira:
@@ -17,7 +21,7 @@ def test_time_entry_migrator_enables_time_tracking_once_per_project(monkeypatch,
     op = MagicMock()
     op.enable_project_modules = MagicMock(return_value=True)
 
-    mig = TimeEntryMigrator(jira_client=jira, op_client=op, data_dir=tmp_path)
+    mig = TimeEntryMigrator(jira_client=cast("JiraClient", jira), op_client=op, data_dir=tmp_path)
 
     migrated = [
         {"jira_key": "SRVA-1", "work_package_id": 101, "project_id": 10},

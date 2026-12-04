@@ -1,10 +1,16 @@
 # Copyright (c) 2024-2026 Lufox Digital GmbH
 # SPDX-License-Identifier: MIT
 
+from typing import TYPE_CHECKING, cast
+
 import pytest
 
 from src.application.components.votes_migration import VOTES_CF_NAME, VotesMigration
 from tests.helpers.rails_writes import answer, unguarded
+
+if TYPE_CHECKING:
+    from src.infrastructure.jira.jira_client import JiraClient
+    from src.infrastructure.openproject.openproject_client import OpenProjectClient
 
 
 class DummyVotes:
@@ -86,11 +92,12 @@ def _mock_mappings(monkeypatch: pytest.MonkeyPatch):
 
 
 def test_votes_migration_sets_cf():
-    mig = VotesMigration(jira_client=DummyJira(), op_client=DummyOp())  # type: ignore[arg-type]
+    op = DummyOp()
+    mig = VotesMigration(jira_client=cast("JiraClient", DummyJira()), op_client=cast("OpenProjectClient", op))
     ex = mig._extract()
     mp = mig._map(ex)
     ld = mig._load(mp)
     assert ld.success is True
     assert ld.updated == 1
     # Every votes write carries the guard of ADR-013.
-    assert mig.op_client.guards == [{"attr": "customField702", "expect": None, "overwrite": False}]
+    assert op.guards == [{"attr": "customField702", "expect": None, "overwrite": False}]

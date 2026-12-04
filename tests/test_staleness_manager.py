@@ -218,7 +218,7 @@ class TestStalenessManager:
         manager.cache["test_user"].last_refreshed = datetime.now(tz=UTC) - timedelta(
             hours=2,
         )
-        manager.jira_client.get_user_info.return_value = None
+        mock_jira_client.get_user_info.return_value = None
 
         result = manager.get_cached_mapping("test_user")
 
@@ -247,7 +247,7 @@ class TestStalenessManager:
         manager.cache["test_user"].last_refreshed = datetime.now(tz=UTC) - timedelta(
             hours=2,
         )
-        manager.jira_client.get_user_info.return_value = None
+        mock_jira_client.get_user_info.return_value = None
 
         result = manager.get_cached_mapping("test_user")
 
@@ -275,7 +275,7 @@ class TestStalenessManager:
         manager.cache["test_user"].last_refreshed = datetime.now(tz=UTC) - timedelta(
             hours=2,
         )
-        manager.jira_client.get_user_info.return_value = None
+        mock_jira_client.get_user_info.return_value = None
 
         result = manager.get_cached_mapping("test_user")
 

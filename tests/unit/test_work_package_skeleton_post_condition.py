@@ -20,6 +20,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 from types import SimpleNamespace
+from typing import TYPE_CHECKING, cast
 from unittest.mock import MagicMock
 
 import pytest
@@ -27,6 +28,9 @@ import pytest
 from src.application.components.work_package_skeleton_migration import (
     WorkPackageSkeletonMigration,
 )
+
+if TYPE_CHECKING:
+    from src.display import ExtendedLogger
 
 pytestmark = pytest.mark.unit
 
@@ -46,7 +50,7 @@ def _logger_stub() -> SimpleNamespace:
 def _make_migration(tmp_path: Path) -> WorkPackageSkeletonMigration:
     """Bypass ``__init__`` so we don't need a real Jira/OP client."""
     instance = WorkPackageSkeletonMigration.__new__(WorkPackageSkeletonMigration)
-    instance.logger = _logger_stub()
+    instance.logger = cast("ExtendedLogger", _logger_stub())
     instance.work_package_mapping = {}
     instance.work_package_mapping_file = tmp_path / WorkPackageSkeletonMigration.WORK_PACKAGE_MAPPING_FILENAME
     # Default: no save attempted. Tests that exercise the "save

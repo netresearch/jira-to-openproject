@@ -3,7 +3,7 @@
 
 """Factory functions for creating consistent mock objects for testing."""
 
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from unittest.mock import MagicMock
 
 try:
@@ -14,20 +14,22 @@ try:
     from src.infrastructure.openproject.ssh_client import SSHClient
 except ModuleNotFoundError:
     # Provide lightweight stubs so unit tests can run without heavy optional deps
-    class DockerClient:  # type: ignore[no-redef]
-        pass
+    if not TYPE_CHECKING:  # the real classes above are the static types
 
-    class JiraClient:  # type: ignore[no-redef]
-        pass
+        class DockerClient:
+            pass
 
-    class OpenProjectClient:  # type: ignore[no-redef]
-        pass
+        class JiraClient:
+            pass
 
-    class RailsConsoleClient:  # type: ignore[no-redef]
-        pass
+        class OpenProjectClient:
+            pass
 
-    class SSHClient:  # type: ignore[no-redef]
-        pass
+        class RailsConsoleClient:
+            pass
+
+        class SSHClient:
+            pass
 
 
 def create_mock_jira_client() -> JiraClient:

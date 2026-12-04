@@ -2,7 +2,7 @@
 # Copyright (c) 2024-2026 Lufox Digital GmbH
 # SPDX-License-Identifier: MIT
 
-from src.display import configure_logging
+from src.display import ExtendedLogger, configure_logging
 
 _UTC_OFFSET = "+00:00"
 
@@ -38,7 +38,7 @@ from src.utils.enhanced_timestamp_migrator import (
 
 # Add config attribute for tests (logger as a simple namespace to allow patching)
 class _Cfg:
-    pass
+    logger: ExtendedLogger
 
 
 config = _Cfg()

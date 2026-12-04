@@ -9,7 +9,7 @@ configuration parsing, exception handling, and integration with migration method
 """
 
 from datetime import UTC, datetime, timedelta
-from typing import Never
+from typing import TYPE_CHECKING, Never, cast
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -19,6 +19,10 @@ from src.utils.enhanced_user_association_migrator import (
     StaleMappingError,
     UserAssociationMapping,
 )
+
+if TYPE_CHECKING:
+    from src.infrastructure.jira.jira_client import JiraClient
+    from src.infrastructure.openproject.openproject_client import OpenProjectClient
 
 # ============================================================================
 # Test Fixtures and Mocks
@@ -96,7 +100,9 @@ def basic_migrator(mock_config):
     jira_client = MockJiraClient()
     op_client = MockOpenProjectClient()
 
-    migrator = EnhancedUserAssociationMigrator(jira_client, op_client, user_mapping={})
+    migrator = EnhancedUserAssociationMigrator(
+        cast("JiraClient", jira_client), cast("OpenProjectClient", op_client), user_mapping={}
+    )
     migrator.refresh_interval_seconds = 3600  # 1 hour for testing
 
     return migrator
@@ -1013,7 +1019,7 @@ class TestConfigurationParsing:
     def test_parse_duration_valid_formats(self, duration_str, expected_seconds) -> None:
         """Test parsing valid duration formats."""
         migrator = EnhancedUserAssociationMigrator
-        result = migrator._parse_duration(None, duration_str)
+        result = migrator._parse_duration(None, duration_str)  # ty: ignore[invalid-argument-type]  # unbound call, method ignores self
         assert result == expected_seconds
 
     @pytest.mark.parametrize(
@@ -1032,13 +1038,13 @@ class TestConfigurationParsing:
         """Test parsing invalid duration formats."""
         migrator = EnhancedUserAssociationMigrator
         with pytest.raises(ValueError):
-            migrator._parse_duration(None, invalid_duration)
+            migrator._parse_duration(None, invalid_duration)  # ty: ignore[invalid-argument-type]  # unbound call, method ignores self
 
     @pytest.mark.parametrize("strategy", ["skip", "assign_admin", "create_placeholder"])
     def test_validate_fallback_strategy_valid(self, strategy) -> None:
         """Test validation of valid fallback strategies."""
         migrator = EnhancedUserAssociationMigrator
-        result = migrator._validate_fallback_strategy(None, strategy)
+        result = migrator._validate_fallback_strategy(None, strategy)  # ty: ignore[invalid-argument-type]  # unbound call, method ignores self
         assert result == strategy
 
     @pytest.mark.parametrize("invalid_strategy", ["invalid", "delete", "ignore", ""])
@@ -1046,7 +1052,7 @@ class TestConfigurationParsing:
         """Test validation of invalid fallback strategies."""
         migrator = EnhancedUserAssociationMigrator
         with pytest.raises(ValueError):
-            migrator._validate_fallback_strategy(None, invalid_strategy)
+            migrator._validate_fallback_strategy(None, invalid_strategy)  # ty: ignore[invalid-argument-type]  # unbound call, method ignores self
 
     def test_load_staleness_config_defaults(self, basic_migrator) -> None:
         """Test loading staleness config with defaults."""

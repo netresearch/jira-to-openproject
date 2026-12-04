@@ -65,6 +65,9 @@ def fetch_metadata_batch(
 
     metadata = {}
     try:
+        if jira_client.jira is None:
+            msg = "Jira client is not connected"
+            raise RuntimeError(msg)
         issues = jira_client.jira.search_issues(
             jql,
             maxResults=len(jira_keys),

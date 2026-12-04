@@ -61,10 +61,10 @@ def test_apply_required_defaults_sets_missing_fields():
 
 def test_status_lookup_failure_is_distinct_from_empty_results(caplog):
     class UnavailableStatusClient(_StubOPClient):
-        def execute_large_query_to_json_file(self, query, **kwargs):
+        def execute_large_query_to_json_file(self, query, *args, **kwargs):
             if query.startswith("Status."):
                 raise TimeoutError
-            return super().execute_large_query_to_json_file(query, **kwargs)
+            return super().execute_large_query_to_json_file(query, *args, **kwargs)
 
     defaults, statuses = wp_defaults.work_package_defaults(_StubOPClient(), 7, 3)
     assert (defaults["status_id"], statuses) == (1, [])

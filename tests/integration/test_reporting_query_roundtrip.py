@@ -3,6 +3,8 @@
 
 """Verify the result set of a translated Jira project filter in OpenProject."""
 
+from typing import Any
+
 import pytest
 
 from src.infrastructure.openproject.openproject_content_service import OpenProjectContentService
@@ -21,7 +23,7 @@ def test_saved_jira_project_filter_keeps_its_exact_scope(rails):  # noqa: F811
       [parent.id, parent.work_packages.first!.id, child.work_packages.first!.id]
     """)
     name = "Jira Filter 998877"
-    payload = {
+    payload: dict[str, Any] = {
         "project_id": parent,
         "name": name,
         "is_public": True,
@@ -39,5 +41,6 @@ def test_saved_jira_project_filter_keeps_its_exact_scope(rails):  # noqa: F811
     read(f"Query.find({query_id}).update!(public: false)")
     assert not service.create_or_update_query(**payload)["success"]
     assert read(f"Query.find({query_id}).public") is False
-    assert not service.create_or_update_query(**(payload | {"project_id": -1}))["success"]
+    missing_project: dict[str, Any] = payload | {"project_id": -1}
+    assert not service.create_or_update_query(**missing_project)["success"]
     assert not read("Query.global.exists?(name: 'Jira Filter 998877')")

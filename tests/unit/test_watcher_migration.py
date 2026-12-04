@@ -1,9 +1,15 @@
 # Copyright (c) 2024-2026 Lufox Digital GmbH
 # SPDX-License-Identifier: MIT
 
+from typing import TYPE_CHECKING, cast
+
 import pytest
 
 from src.application.components.watcher_migration import WatcherMigration
+
+if TYPE_CHECKING:
+    from src.infrastructure.jira.jira_client import JiraClient
+    from src.infrastructure.openproject.openproject_client import OpenProjectClient
 
 
 class DummyOpClient:
@@ -58,7 +64,7 @@ def test_watcher_migration_adds_watchers(
             return [{"name": "alice"}]
 
     jira = DummyJira()
-    wm = WatcherMigration(jira_client=jira, op_client=op)  # type: ignore[arg-type]
+    wm = WatcherMigration(jira_client=cast("JiraClient", jira), op_client=cast("OpenProjectClient", op))
 
     # Production iterates a Jira issues cache on disk; seed a minimal one so
     # the loop actually visits J1 instead of skipping on an empty dict.
@@ -94,7 +100,7 @@ def test_skip_reasons_user_unmapped(
             # alice is in the user map (id=5), bob is NOT.
             return [{"name": "alice"}, {"name": "bob"}]
 
-    wm = WatcherMigration(jira_client=DummyJira(), op_client=op)  # type: ignore[arg-type]
+    wm = WatcherMigration(jira_client=cast("JiraClient", DummyJira()), op_client=cast("OpenProjectClient", op))
     cache_dir = tmp_path / "data"
     cache_dir.mkdir()
     (cache_dir / "jira_issues_cache.json").write_text('{"J1": {"key": "J1"}}')
@@ -124,7 +130,7 @@ def test_watcher_resolves_via_server_dc_key(
             # name differs from the Jira key, which is how the map is keyed.
             return [{"key": "JIRAUSER18400", "name": "anne.geissler"}]
 
-    wm = WatcherMigration(jira_client=DummyJira(), op_client=op)  # type: ignore[arg-type]
+    wm = WatcherMigration(jira_client=cast("JiraClient", DummyJira()), op_client=cast("OpenProjectClient", op))
     cache_dir = tmp_path / "data"
     cache_dir.mkdir()
     (cache_dir / "jira_issues_cache.json").write_text('{"J1": {"key": "J1"}}')
@@ -147,7 +153,7 @@ def test_skip_reasons_wp_unmapped(
         def get_issue_watchers(self, key: str):
             return [{"name": "alice"}]
 
-    wm = WatcherMigration(jira_client=DummyJira(), op_client=op)  # type: ignore[arg-type]
+    wm = WatcherMigration(jira_client=cast("JiraClient", DummyJira()), op_client=cast("OpenProjectClient", op))
     cache_dir = tmp_path / "data"
     cache_dir.mkdir()
     # J99 is NOT in the WP mapping; J1 IS (mapped to id=10).
@@ -181,7 +187,7 @@ def test_unmapped_users_set_is_distinct(
             # Same unmapped user (bob) appears on every issue.
             return [{"name": "bob"}]
 
-    wm = WatcherMigration(jira_client=DummyJira(), op_client=op)  # type: ignore[arg-type]
+    wm = WatcherMigration(jira_client=cast("JiraClient", DummyJira()), op_client=cast("OpenProjectClient", op))
     cache_dir = tmp_path / "data"
     cache_dir.mkdir()
     # 3 issues all mapped to the same WP, all watched by ``bob``.
@@ -225,7 +231,7 @@ def test_unmapped_users_records_identity_via_probe_order(
             # Watcher with both account_id AND name; account_id wins.
             return [{"accountId": "557058:abc", "name": "fallback-name"}]
 
-    wm = WatcherMigration(jira_client=DummyJira(), op_client=op)  # type: ignore[arg-type]
+    wm = WatcherMigration(jira_client=cast("JiraClient", DummyJira()), op_client=cast("OpenProjectClient", op))
     cache_dir = tmp_path / "data"
     cache_dir.mkdir()
     (cache_dir / "jira_issues_cache.json").write_text('{"J1": {"key": "J1"}}')
@@ -248,7 +254,7 @@ def test_unmapped_users_empty_when_all_mapped(
         def get_issue_watchers(self, key: str):
             return [{"name": "alice"}]
 
-    wm = WatcherMigration(jira_client=DummyJira(), op_client=op)  # type: ignore[arg-type]
+    wm = WatcherMigration(jira_client=cast("JiraClient", DummyJira()), op_client=cast("OpenProjectClient", op))
     cache_dir = tmp_path / "data"
     cache_dir.mkdir()
     (cache_dir / "jira_issues_cache.json").write_text('{"J1": {"key": "J1"}}')
@@ -281,7 +287,7 @@ def test_skip_reasons_breakdown_sums_to_total_skipped(
             # Two unmapped users on J1, plus a parse-failure-shaped object
             return [{"name": "alice"}, {"name": "bob"}, {"name": "charlie"}, None]
 
-    wm = WatcherMigration(jira_client=DummyJira(), op_client=op)  # type: ignore[arg-type]
+    wm = WatcherMigration(jira_client=cast("JiraClient", DummyJira()), op_client=cast("OpenProjectClient", op))
     cache_dir = tmp_path / "data"
     cache_dir.mkdir()
     # J1 is mapped (will see the unmapped-user + parse-fail buckets fire);
@@ -327,7 +333,7 @@ def test_watcher_migration_fails_loud_on_empty_wp_mapping(
         def get_issue_watchers(self, key: str):
             return []
 
-    wm = WatcherMigration(jira_client=DummyJira(), op_client=op)  # type: ignore[arg-type]
+    wm = WatcherMigration(jira_client=cast("JiraClient", DummyJira()), op_client=cast("OpenProjectClient", op))
     wm.data_dir = tmp_path
 
     res = wm.run()
@@ -348,7 +354,7 @@ def test_skip_reasons_empty_when_all_succeed(
         def get_issue_watchers(self, key: str):
             return [{"name": "alice"}]
 
-    wm = WatcherMigration(jira_client=DummyJira(), op_client=op)  # type: ignore[arg-type]
+    wm = WatcherMigration(jira_client=cast("JiraClient", DummyJira()), op_client=cast("OpenProjectClient", op))
     cache_dir = tmp_path / "data"
     cache_dir.mkdir()
     (cache_dir / "jira_issues_cache.json").write_text('{"J1": {"key": "J1"}}')
@@ -388,7 +394,7 @@ def test_watchers_added_without_issue_cache(
             return [{"name": "alice"}]
 
     jira = DummyJira()
-    wm = WatcherMigration(jira_client=jira, op_client=op)  # type: ignore[arg-type]
+    wm = WatcherMigration(jira_client=cast("JiraClient", jira), op_client=cast("OpenProjectClient", op))
     # Empty data_dir — NO cache file present.
     wm.data_dir = tmp_path
 

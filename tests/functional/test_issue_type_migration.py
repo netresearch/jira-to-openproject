@@ -223,7 +223,7 @@ class TestIssueTypeMigration(unittest.TestCase):
         migration = IssueTypeMigration(mock_jira_instance, mock_op_instance)
 
         # Avoid hitting the network for existing types
-        migration.check_existing_work_package_types = MagicMock(return_value=[])  # type: ignore[method-assign]
+        migration.check_existing_work_package_types = MagicMock(return_value=[])
 
         migration.issue_type_mapping = {
             "Epic": {

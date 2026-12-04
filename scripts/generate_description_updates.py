@@ -8,6 +8,7 @@ import json
 import sys
 from pathlib import Path
 from tempfile import NamedTemporaryFile
+from typing import Any, cast
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -22,7 +23,7 @@ def build_updates(jira_client: JiraClient, targets: dict[str, int]) -> list[dict
     issues = jira_client.stream_all_issues_for_project("NRS", fields="description,key", batch_size=100)
     updates = []
     for issue in issues:
-        raw = getattr(issue, "raw", issue)
+        raw = cast("dict[str, Any]", getattr(issue, "raw", issue))
         key = raw["key"]
         description = raw["fields"].get("description")
         if key not in targets or not description:

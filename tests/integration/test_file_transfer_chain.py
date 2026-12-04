@@ -93,10 +93,10 @@ class MockSSHClient:
                 return "", "Unsupported fixture command", 1
         return "", "", 0
 
-    def copy_file_to_remote(self, source: str, destination: str) -> None:
+    def copy_file_to_remote(self, local_path: Path | str, remote_path: Path | str, *, retry: bool = True) -> None:
         if not self.connected:
             raise ConnectionError("SSH fixture disconnected")
-        self.files[destination] = Path(source).read_bytes()
+        self.files[str(remote_path)] = Path(local_path).read_bytes()
 
 
 class MockDockerClient(MockSSHClient):
@@ -127,14 +127,20 @@ class MockRailsConsoleClient(RailsConsoleClient):
         self.connected = os.environ.get("J2O_TEST_MOCK_MODE") == "true"
         # Skip parent initialization to avoid actual connection
 
-    def execute(self, command: str, timeout: int | None = None) -> str:
+    def execute(self, command: str, timeout: int | None = None, *, suppress_output: bool = False) -> str:
         """Mock executing a Rails command."""
         if self.connected:
             # Simulate successful command execution with command reflection
             return f"Rails console output for: {command}"
         return "Not connected to Rails console"
 
-    def _send_command_to_tmux(self, command: str, timeout: int) -> str:
+    def _send_command_to_tmux(
+        self,
+        command: str,
+        timeout: int,
+        wait_for_line: str | None = None,
+        script_end_marker: str | None = None,
+    ) -> str:
         """Mock sending a command to tmux."""
         if self.connected:
             return f"Mock tmux output for: {command}"

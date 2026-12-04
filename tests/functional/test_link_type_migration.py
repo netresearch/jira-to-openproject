@@ -6,7 +6,7 @@
 import json
 import unittest
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 from unittest.mock import MagicMock, mock_open, patch
 
 from src.application.components.link_type_migration import LinkTypeMigration
@@ -175,7 +175,7 @@ class TestLinkTypeMigration(unittest.TestCase):
         # Create instance and set data
         migration = LinkTypeMigration(mock_jira_instance, mock_op_instance)
         migration.jira_link_types = self.jira_link_types
-        migration.op_link_types = self.op_link_types
+        migration.op_link_types = cast("list[dict[str, str]]", self.op_link_types)
 
         # Call method
         result = migration.create_link_type_mapping()
@@ -244,7 +244,7 @@ class TestLinkTypeMigration(unittest.TestCase):
         # This bypasses the need for _save_to_json to work correctly with mocks
         # in the test environment, which was causing the JSON errors.
         migration.jira_link_types = self.jira_link_types
-        migration.op_link_types = self.op_link_types
+        migration.op_link_types = cast("list[dict[str, str]]", self.op_link_types)
 
         # Call run method
         result = migration.run()
@@ -525,7 +525,7 @@ class TestLinkTypeMigration(unittest.TestCase):
                 migration,
                 "create_custom_fields_for_link_types",
                 side_effect=mock_create_custom_fields,
-            ),
+            ) as mock_create_cf,
         ):
             # Call the run method
             result = migration.run()
@@ -537,7 +537,7 @@ class TestLinkTypeMigration(unittest.TestCase):
             assert result.details["custom_field_count"] == 1
 
             # Verify that the create_custom_fields_for_link_types method was called
-            assert migration.create_custom_fields_for_link_types.call_count == 1
+            assert mock_create_cf.call_count == 1
 
             # Verify the message indicates custom fields were created
             assert "custom fields" in result.message

@@ -45,7 +45,7 @@ def main() -> None:
     print("\nExample 3: Custom Query")
     result = client.execute_query("Project.last(3).pluck(:id, :name)")
     print("Last 3 projects:")
-    pprint(result.get("output"))
+    pprint(result)
 
     # Example 4: Execute a Ruby script
     print("\nExample 4: Ruby Script")
@@ -62,12 +62,10 @@ def main() -> None:
     results
     """
 
-    script_result = client.execute_script(script)
-    if script_result["status"] == "success":
-        print("First 5 projects details:")
-        pprint(script_result.get("output"))
-    else:
-        print(f"Error executing script: {script_result.get('error')}")
+    # execute_json_query returns the parsed result and raises on failure
+    script_result = client.execute_json_query(script)
+    print("First 5 projects details:")
+    pprint(script_result)
 
     print("\nAll examples completed.")
 

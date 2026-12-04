@@ -223,7 +223,7 @@ class TestWorkPackageMigration(unittest.TestCase):
             op_client=MagicMock(),
         )
         # Force the inner pipeline to raise so ``run()`` reports failure
-        migration._migrate_work_packages = MagicMock(  # type: ignore[method-assign]
+        migration._migrate_work_packages = MagicMock(
             side_effect=RuntimeError("no work packages created"),
         )
 

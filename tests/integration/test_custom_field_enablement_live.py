@@ -10,14 +10,20 @@ work package inside a transaction that is rolled back.
 """
 
 import json
+import logging
 import os
 import subprocess
+from typing import TYPE_CHECKING, cast
 
 import pytest
 
 from src.infrastructure.openproject.openproject_work_package_custom_field_service import (
     OpenProjectWorkPackageCustomFieldService,
 )
+
+if TYPE_CHECKING:
+    from src.display import ExtendedLogger
+    from src.infrastructure.openproject.openproject_client import OpenProjectClient
 
 # An explicit ID for the field the transaction creates, so that the script can name it in advance.
 FIELD_ID = 2147483000
@@ -33,8 +39,8 @@ def _production_script(work_package: int) -> str:
             return {"updated": 1, "results": []}
 
     service = OpenProjectWorkPackageCustomFieldService.__new__(OpenProjectWorkPackageCustomFieldService)
-    service._client = Capture()
-    service._logger = __import__("logging").getLogger(__name__)
+    service._client = cast("OpenProjectClient", Capture())
+    service._logger = cast("ExtendedLogger", logging.getLogger(__name__))
     service.bulk_set_wp_custom_field_values(
         [{"work_package_id": work_package, "custom_field_id": FIELD_ID, "value": "Synthetic level"}]
     )

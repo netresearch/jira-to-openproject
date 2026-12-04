@@ -14,9 +14,13 @@ methods were deleted; the checkpoint-manager integration below still
 exercises the surviving concurrency guarantees end-to-end.
 """
 
+from typing import cast
+from unittest.mock import MagicMock
+
 import pytest
 
 from src.application.components.base_migration import BaseMigration
+from src.infrastructure.jira.jira_client import JiraClient
 from src.utils.checkpoint_manager import CheckpointManager, CheckpointStatus
 
 
@@ -33,11 +37,14 @@ class TestRecoveryIntegration:
         }
 
     @pytest.fixture
-    def mock_migration(self, temp_dirs):
+    def mock_migration(self, temp_dirs, monkeypatch):
         """Create a migration wired to a fresh CheckpointManager."""
-        migration = BaseMigration("test_recovery_migration")
-        migration.checkpoint_manager = CheckpointManager(
-            checkpoint_dir=temp_dirs["checkpoints"],
+        migration = BaseMigration(jira_client=cast("JiraClient", MagicMock()))
+        monkeypatch.setattr(
+            migration,
+            "checkpoint_manager",
+            CheckpointManager(checkpoint_dir=temp_dirs["checkpoints"]),
+            raising=False,
         )
         return migration
 

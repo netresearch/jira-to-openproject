@@ -224,7 +224,7 @@ class TestSingleCommentPathBackdates:
             _comment_with_date("alice", "First", _JIRA_CREATED),
         ]
         # Avoid link-resolution surprises: return body unchanged.
-        mig._convert_jira_links = lambda body, jira_key=None: body  # type: ignore[method-assign]
+        mig._convert_jira_links = lambda body, jira_key=None: body
 
         mig._populate_comments(issue, wp_id=5040)
 

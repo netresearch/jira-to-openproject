@@ -11,11 +11,22 @@ import sqlite3
 from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
+from typing import TYPE_CHECKING, cast
 
 import pytest
 
 from src import config
 from src.application.components.work_package_migration import WorkPackageMigration
+
+if TYPE_CHECKING:
+    from jira.resources import Issue
+
+    from src.display import ExtendedLogger
+    from src.infrastructure.jira.jira_client import JiraClient
+    from src.infrastructure.openproject.openproject_client import OpenProjectClient
+    from src.utils.enhanced_timestamp_migrator import EnhancedTimestampMigrator
+    from src.utils.enhanced_user_association_migrator import EnhancedUserAssociationMigrator
+    from src.utils.markdown_converter import MarkdownConverter
 
 pytestmark = pytest.mark.unit
 
@@ -28,13 +39,16 @@ def migration(tmp_path):
     instance._checkpoint_db_path = tmp_path / ".migration_checkpoints.db"
     instance._project_latest_issue_ts = {}
     # Provide a lightweight logger with the attributes used by helper methods
-    instance.logger = SimpleNamespace(
-        debug=lambda *args, **kwargs: None,
-        info=lambda *args, **kwargs: None,
-        warning=lambda *args, **kwargs: None,
-        error=lambda *args, **kwargs: None,
-        success=lambda *args, **kwargs: None,
-        notice=lambda *args, **kwargs: None,
+    instance.logger = cast(
+        "ExtendedLogger",
+        SimpleNamespace(
+            debug=lambda *args, **kwargs: None,
+            info=lambda *args, **kwargs: None,
+            warning=lambda *args, **kwargs: None,
+            error=lambda *args, **kwargs: None,
+            success=lambda *args, **kwargs: None,
+            notice=lambda *args, **kwargs: None,
+        ),
     )
     return instance
 
@@ -46,6 +60,7 @@ def test_build_key_exclusion_clause_limits_payload():
 
     clause = WorkPackageMigration._build_key_exclusion_clause(raw_keys)
 
+    assert clause is not None
     assert clause.startswith("key NOT IN (")
     # Implementation limits to 200 keys to keep JQL URL under 8KB
     values = clause.removeprefix("key NOT IN (").removesuffix(")").split(",")
@@ -145,13 +160,16 @@ def test_prepare_work_package_collects_watcher_counters(monkeypatch):
     monkeypatch.setattr(config, "jira_config", {"url": "https://jira.test"})
 
     instance = WorkPackageMigration.__new__(WorkPackageMigration)
-    instance.logger = SimpleNamespace(
-        warning=lambda *args, **kwargs: None,
-        debug=lambda *args, **kwargs: None,
-        info=lambda *args, **kwargs: None,
-        error=lambda *args, **kwargs: None,
-        success=lambda *args, **kwargs: None,
-        notice=lambda *args, **kwargs: None,
+    instance.logger = cast(
+        "ExtendedLogger",
+        SimpleNamespace(
+            warning=lambda *args, **kwargs: None,
+            debug=lambda *args, **kwargs: None,
+            info=lambda *args, **kwargs: None,
+            error=lambda *args, **kwargs: None,
+            success=lambda *args, **kwargs: None,
+            notice=lambda *args, **kwargs: None,
+        ),
     )
     instance.project_mapping = {}
     instance.user_mapping = {}
@@ -159,16 +177,13 @@ def test_prepare_work_package_collects_watcher_counters(monkeypatch):
     instance.issue_type_id_mapping = {}
     instance.status_mapping = {"5": {"openproject_id": 22}}
     instance.data_dir = Path(".")
-    instance.markdown_converter = SimpleNamespace(convert=lambda text: text)
+    instance.markdown_converter = cast("MarkdownConverter", SimpleNamespace(convert=lambda text: text))
     instance.start_date_fields = []
     instance._j2o_wp_cf_ids_full = {}
-    instance.op_client = SimpleNamespace(ensure_custom_field=lambda *args, **kwargs: {"id": 1})
-    instance.jira_client = SimpleNamespace(get_issue_watchers=lambda key: [])
-    instance.enhanced_audit_trail_migrator = SimpleNamespace(
-        extract_changelog_from_issue=lambda *_args, **_kwargs: [],
-        extract_comments_from_issue=lambda *_args, **_kwargs: [],
-        changelog_data={},
+    instance.op_client = cast(
+        "OpenProjectClient", SimpleNamespace(ensure_custom_field=lambda *args, **kwargs: {"id": 1})
     )
+    instance.jira_client = cast("JiraClient", SimpleNamespace(get_issue_watchers=lambda key: []))
 
     def fake_user_associations(jira_issue, work_package_data, preserve_creator_via_rails=True):
         work_package_data["watcher_ids"] = [101, 202]
@@ -181,14 +196,17 @@ def test_prepare_work_package_collects_watcher_counters(monkeypatch):
             "errors": [],
         }
 
-    instance.enhanced_user_migrator = SimpleNamespace(
-        migrate_user_associations=fake_user_associations,
+    instance.enhanced_user_migrator = cast(
+        "EnhancedUserAssociationMigrator",
+        SimpleNamespace(
+            migrate_user_associations=fake_user_associations,
+        ),
     )
-    instance.enhanced_timestamp_migrator = DummyTimestampMigrator()
+    instance.enhanced_timestamp_migrator = cast("EnhancedTimestampMigrator", DummyTimestampMigrator())
 
     work_package = WorkPackageMigration._prepare_work_package(
         instance,
-        jira_issue=issue,
+        jira_issue=cast("Issue", issue),
         project_id=1,
     )
 

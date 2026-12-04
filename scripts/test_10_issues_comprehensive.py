@@ -85,6 +85,9 @@ def run_migration():
         )
 
         # Stream output in real-time
+        if process.stdout is None:
+            msg = "subprocess stdout was not captured"
+            raise RuntimeError(msg)
         for line in process.stdout:
             print(line, end="")
             sys.stdout.flush()
@@ -157,7 +160,7 @@ def analyze_results():
     try:
         # Use OpenProject client to check
         sys.path.insert(0, str(Path(__file__).parent.parent))
-        from src.config import config
+        from src import config
         from src.infrastructure.openproject.openproject_client import OpenProjectClient
 
         op_client = OpenProjectClient(config=config.openproject_config)

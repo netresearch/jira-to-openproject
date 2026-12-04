@@ -28,6 +28,14 @@ from src.infrastructure.openproject.rails_console_client import RailsConsoleClie
 from src.infrastructure.openproject.ssh_client import SSHClient
 
 
+def _required(value: object, name: str) -> str:
+    """Return a configured OpenProject value or stop with an actionable message."""
+    if not value:
+        msg = f"OpenProject configuration value {name!r} is not set"
+        raise SystemExit(msg)
+    return str(value)
+
+
 def main() -> None:
     """Run the file permission test."""
     print("Testing file permissions for Rails console...")
@@ -39,7 +47,7 @@ def main() -> None:
 
     # Initialize clients
     ssh_client = SSHClient(
-        host=op_config.get("server"),
+        host=_required(op_config.get("server"), "server"),
         user=op_config.get("user"),
         key_file=op_config.get("key_file"),
         connect_timeout=10,
@@ -47,7 +55,7 @@ def main() -> None:
     )
 
     docker_client = DockerClient(
-        container_name=op_config.get("container"),
+        container_name=_required(op_config.get("container"), "container"),
         ssh_client=ssh_client,
         command_timeout=30,
     )

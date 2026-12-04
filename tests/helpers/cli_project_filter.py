@@ -3,6 +3,8 @@
 
 """Apply ``--jira-project-filter`` through the real argument parser and config update."""
 
+from typing import Any, cast
+
 import pytest
 
 from src import config
@@ -15,8 +17,8 @@ def apply_cli_project_filter(monkeypatch: pytest.MonkeyPatch, keys: str) -> None
     The config sections the update writes are restored after the test.
     """
     monkeypatch.setattr(config, "_cli_args", {})
-    monkeypatch.setitem(config._config_loader.config["jira"], "projects", [])
-    monkeypatch.setitem(config.jira_config, "projects", [])
-    monkeypatch.delitem(config.migration_config, "jira_project_filter", raising=False)
+    monkeypatch.setitem(cast("dict[str, Any]", config._config_loader.config["jira"]), "projects", [])
+    monkeypatch.setitem(cast("dict[str, Any]", config.jira_config), "projects", [])
+    monkeypatch.delitem(cast("dict[str, Any]", config.migration_config), "jira_project_filter", raising=False)
     args = _argument_parser().parse_args(["migrate", "--profile", "full", "--jira-project-filter", keys])
     config.update_from_cli_args(args)

@@ -3,11 +3,16 @@
 
 import base64
 import json
+from typing import TYPE_CHECKING, cast
 
 import pytest
 
 from src.application.components.versions_migration import VersionsMigration
 from tests.helpers.rails_writes import answer
+
+if TYPE_CHECKING:
+    from src.infrastructure.jira.jira_client import JiraClient
+    from src.infrastructure.openproject.openproject_client import OpenProjectClient
 
 
 class DummyFV:
@@ -101,7 +106,7 @@ def _mock_mappings(monkeypatch: pytest.MonkeyPatch):
 
 
 def test_versions_migration_end_to_end():
-    mig = VersionsMigration(jira_client=DummyJira(), op_client=DummyOp())  # type: ignore[arg-type]
+    mig = VersionsMigration(jira_client=cast("JiraClient", DummyJira()), op_client=cast("OpenProjectClient", DummyOp()))
     ex = mig._extract()
     mp = mig._map(ex)
     ld = mig._load(mp)
@@ -146,7 +151,7 @@ def test_versions_migration_load_with_numeric_outer_keys(monkeypatch: pytest.Mon
     monkeypatch.setattr(cfg, "mappings", NumericMappings(), raising=False)
 
     op = DummyOp()
-    mig = VersionsMigration(jira_client=DummyJira(), op_client=op)  # type: ignore[arg-type]
+    mig = VersionsMigration(jira_client=cast("JiraClient", DummyJira()), op_client=cast("OpenProjectClient", op))
     ex = mig._extract()
     mp = mig._map(ex)
     ld = mig._load(mp)
@@ -182,7 +187,9 @@ def test_refresh_failure_retains_preexisting_project_version_ids():
 
 
 def test_fix_versions_require_every_reference_to_resolve():
-    migration = VersionsMigration(jira_client=DummyJira(), op_client=DummyOp())
+    migration = VersionsMigration(
+        jira_client=cast("JiraClient", DummyJira()), op_client=cast("OpenProjectClient", DummyOp())
+    )
     issues = {"PRJ-1": {"id": "189", "key": "PRJ-1", "fields": {"fixVersions": [{"name": "v1"}, {"name": "v2"}]}}}
     projects = {"PRJ": {"openproject_id": 11}}
     versions = {"11": {"v1": 101, "v2": 102}}
@@ -206,7 +213,7 @@ def test_version_catalogue_failure_is_reported_per_affected_issue(monkeypatch, c
     jira.issues["ABC-3"] = DummyIssue("ABC-3", [])
     op = DummyOp()
     monkeypatch.setattr(jira, "get_versions", lambda _project: [])
-    migration = VersionsMigration(jira_client=jira, op_client=op)
+    migration = VersionsMigration(jira_client=cast("JiraClient", jira), op_client=cast("OpenProjectClient", op))
     result = migration.run()
     assert not result.success
     assert result.updated == 0
@@ -222,7 +229,7 @@ def test_complete_catalogue_includes_unassigned_versions_and_preserves_project_s
     config.mappings.set_mapping("work_package", {})
     config.mappings.set_mapping("version", {"22": {"outside": 34}})
     monkeypatch.setitem(config.migration_config, "jira_project_filter", ["PRJ"])
-    result = VersionsMigration(jira_client=jira, op_client=op).run()
+    result = VersionsMigration(jira_client=cast("JiraClient", jira), op_client=cast("OpenProjectClient", op)).run()
     assert result.success
     assert config.mappings.get_mapping("version") == {"11": {"v1": 1, "v2": 2, "unused": 3}, "22": {"outside": 34}}
     assert len(op.created_payloads) == 1
@@ -235,7 +242,9 @@ def test_cli_project_filter_limits_the_catalogues(monkeypatch):
     jira, op = DummyJira(), DummyOp()
     config.mappings.set_mapping("work_package", {})
     apply_cli_project_filter(monkeypatch, "PRJ")
-    assert VersionsMigration(jira_client=jira, op_client=op).run().success
+    assert (
+        VersionsMigration(jira_client=cast("JiraClient", jira), op_client=cast("OpenProjectClient", op)).run().success
+    )
     assert [payload["key"] for payload in op.created_payloads] == ["PRJ"]
 
 
@@ -244,7 +253,7 @@ def test_unavailable_catalogue_is_a_failure_without_target_writes(monkeypatch):
 
     jira, op = DummyJira(), DummyOp()
     monkeypatch.setattr(jira, "get_versions", Mock(side_effect=OSError("unavailable")))
-    result = VersionsMigration(jira_client=jira, op_client=op).run()
+    result = VersionsMigration(jira_client=cast("JiraClient", jira), op_client=cast("OpenProjectClient", op)).run()
     assert not result.success
     assert not op.queries
 
@@ -263,7 +272,10 @@ def test_native_catalogue_preserves_both_flags_and_dates_and_rejects_partial_res
         "releaseDate": "2026-04-15",
         "description": "Release notes",
     }
-    assert sync_project_versions(op, 3, "https://jira.example.invalid/", "PRJ", [row]) == ({"R1": 41}, 1)
+    assert sync_project_versions(cast("OpenProjectClient", op), 3, "https://jira.example.invalid/", "PRJ", [row]) == (
+        {"R1": 41},
+        1,
+    )
     saved = op.created_payloads[0]["versions"][0]
     assert saved == {
         "id": "41",
@@ -278,10 +290,10 @@ def test_native_catalogue_preserves_both_flags_and_dates_and_rejects_partial_res
         },
     }
     with pytest.raises(ValueError, match="Ambiguous"):
-        sync_project_versions(op, 3, "https://jira.example.invalid", "PRJ", [row, row])
+        sync_project_versions(cast("OpenProjectClient", op), 3, "https://jira.example.invalid", "PRJ", [row, row])
     monkeypatch.setattr(op, "execute_json_query", lambda query: {"versions": {}, "changed": 0})
     with pytest.raises(ValueError, match="Incomplete"):
-        sync_project_versions(op, 3, "https://jira.example.invalid", "PRJ", [row])
+        sync_project_versions(cast("OpenProjectClient", op), 3, "https://jira.example.invalid", "PRJ", [row])
 
 
 def test_version_catalogue_reader_rejects_incomplete_or_non_json_responses():
@@ -309,7 +321,7 @@ def test_version_origin_rejects_urls_containing_credentials():
     client = DummyOp()
     with pytest.raises(ValueError, match="credential-free"):
         sync_project_versions(
-            client,
+            cast("OpenProjectClient", client),
             3,
             "https://user@jira.example.invalid/",
             "PRJ",

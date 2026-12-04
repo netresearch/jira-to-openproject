@@ -24,10 +24,15 @@ import json
 import re
 import sys
 import traceback
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from src.domain import provenance_fields
 from src.infrastructure.openproject.openproject_client import OpenProjectClient
+
+if TYPE_CHECKING:
+    from jira import JIRA
+
+    from src.infrastructure.jira.jira_client import JiraClient
 
 # --- spec checks ----------------------------------------------------------
 
@@ -199,6 +204,14 @@ _WATCHER_TOLERANCE = 0.05
 # pound the rate-limiter forever. 1000 pages × 100 issues/page =
 # 100k issues, well above any real project.
 _PAGINATION_MAX_PAGES = 1000
+
+
+def _sdk_client(jira: JiraClient) -> JIRA:
+    """Return the connected python-jira client; the callers report a missing one like any Jira error."""
+    if jira.jira is None:
+        msg = "Jira client is not connected"
+        raise RuntimeError(msg)
+    return jira.jira
 
 
 def _build_audit_script(jira_project_key: str) -> str:
@@ -874,7 +887,7 @@ def _fetch_jira_assignee_count(jira_project_key: str) -> int | None:
         # extension — that's wrong; ``get_issue_count`` only takes a
         # project key. Per PR #218 review.
         jql = f'project = "{jira_project_key}" AND assignee is not EMPTY'
-        return int(jira.jira.search_issues(jql, maxResults=0).total)  # type: ignore[attr-defined]
+        return int(_sdk_client(jira).search_issues(jql, maxResults=0).total)
     except Exception as exc:
         # Surface the same forensic trail the other Jira helpers
         # provide — stderr line + traceback so operators can tell
@@ -989,7 +1002,7 @@ def _paginated_per_issue_field_count(
         # ``jira.jira`` is the underlying ``python-jira`` JIRA instance
         # used elsewhere in src/infrastructure/jira/ for paginated
         # search calls (see jira_search_service.py:64-72).
-        underlying = jira.jira
+        underlying = _sdk_client(jira)
         page_size = 100
         start_at = 0
         total = 0
@@ -1127,7 +1140,7 @@ def _fetch_jira_watcher_count(jira_project_key: str) -> int | None:
         return None
     try:
         jira = JiraClient()
-        underlying = jira.jira
+        underlying = _sdk_client(jira)
         page_size = 100
         start_at = 0
         total = 0
@@ -1215,7 +1228,7 @@ def _fetch_jira_relation_breakdown(jira_project_key: str) -> dict[str, int] | No
 
     try:
         jira = JiraClient()
-        underlying = jira.jira
+        underlying = _sdk_client(jira)
         page_size = 100
         start_at = 0
         jql = f'project = "{jira_project_key}"'
@@ -1306,7 +1319,11 @@ def _execute_audit(jira_project_key: str) -> dict[str, Any]:
     script = _build_audit_script(jira_project_key)
     # File-based path: writes the JSON to a container tempfile and reads
     # it back, avoiding tmux scrollback parsing.
-    metrics: dict[str, Any] = op_client.execute_json_query(script, timeout=120)
+    result = op_client.execute_json_query(script, timeout=120)
+    if not isinstance(result, dict):
+        msg = f"Audit script returned {type(result).__name__}, expected a JSON object"
+        raise TypeError(msg)
+    metrics: dict[str, Any] = result
     # Best-effort source comparison. Any Jira-side error collapses to
     # ``None`` and surfaces as a warning in the classifier; the OP-side
     # report is still valid.

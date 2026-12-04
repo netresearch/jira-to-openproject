@@ -4,6 +4,7 @@
 
 import time
 from types import SimpleNamespace
+from typing import TYPE_CHECKING, cast
 from unittest.mock import Mock, call
 
 import pytest
@@ -14,20 +15,24 @@ from src.application.components import work_package_migration as legacy
 from src.domain import provenance_fields
 from src.infrastructure.jira.jira_client import JiraApiError, JiraClient
 
+if TYPE_CHECKING:
+    from jira import JIRA
+
+    from src.infrastructure.openproject.openproject_client import OpenProjectClient
+
 
 def page_reader(monkeypatch, replies):
     app = legacy.WorkPackageMigration.__new__(legacy.WorkPackageMigration)
     client = JiraClient.__new__(JiraClient)
     client.request_count = 0
     session = SimpleNamespace(request=Mock(side_effect=replies))
-    client.jira = SimpleNamespace(_session=session)
-    client._patch_jira_client()
 
     def search(_jql, **params):
         session.request("GET", "https://test.invalid/search", params=params)
         return ["TEST-4"]
 
-    client.jira.search_issues = Mock(side_effect=search)
+    client.jira = cast("JIRA", SimpleNamespace(_session=session, search_issues=Mock(side_effect=search)))
+    client._patch_jira_client()
     app.jira_client = client
     sleep = Mock()
     monkeypatch.setattr(time, "sleep", sleep)
@@ -76,7 +81,7 @@ def test_next_row_retries_only_missing_provenance_field(initial_result):
     app = legacy.WorkPackageMigration.__new__(legacy.WorkPackageMigration)
     app.logger = Mock()
     lookup = Mock(side_effect=[{"id": 7}, initial_result, {"id": "9"}, {"id": 8}])
-    app.op_client = SimpleNamespace(ensure_custom_field=lookup)
+    app.op_client = cast("OpenProjectClient", SimpleNamespace(ensure_custom_field=lookup))
     assert app._dict_provenance({"id": "001", "key": "TEST-1"}) == [
         {"id": 7, "value": "jira"},
         {"id": 9, "value": "TEST-1"},
@@ -106,7 +111,7 @@ def test_sdk_row_retries_missing_origin_field_only():
         TimeoutError("unavailable") if name == provenance_fields.ORIGIN_ID else {"id": ids[name]} for name in ids
     ]
     lookup = Mock(side_effect=[*returns, {"id": ids[provenance_fields.ORIGIN_ID]}])
-    app.op_client = SimpleNamespace(ensure_custom_field=lookup)
+    app.op_client = cast("OpenProjectClient", SimpleNamespace(ensure_custom_field=lookup))
     app._ensure_provenance_field_ids()
     assert provenance_fields.ORIGIN_ID not in app._j2o_wp_cf_ids_full
     app._ensure_provenance_field_ids()
