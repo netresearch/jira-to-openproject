@@ -90,6 +90,24 @@ def test_burst_rate_limiter_spaces_concurrent_waiters_by_one_token(monkeypatch: 
     assert clock["now"] == pytest.approx(1000.0 + waiters / limiter.config.burst_recovery_rate)
 
 
+def test_burst_rate_limiter_records_when_the_wait_ended(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A sleep that overshoots must not leave the overshoot to be counted as a recovered token."""
+    limiter = create_default_batch_processor(batch_size=10, max_workers=2, enable_rate_limiting=True).rate_limiter
+    assert limiter is not None
+    clock = {"now": 1000.0}
+
+    def sleep(seconds: float) -> None:
+        clock["now"] += seconds + 0.5
+
+    monkeypatch.setattr("src.utils.rate_limiter.time", SimpleNamespace(time=lambda: clock["now"], sleep=sleep))
+    limiter.state.burst_tokens = 0.0
+    limiter.state.last_request_time = clock["now"]
+
+    limiter.wait_if_needed()
+
+    assert limiter.state.last_request_time == clock["now"]
+
+
 def test_utils_package_exposes_error_recovery_lazily() -> None:
     """``from src.utils import error_recovery`` must work in a fresh interpreter."""
     completed = subprocess.run(

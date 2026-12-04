@@ -216,7 +216,9 @@ class RateLimiter:
                 logger.debug("Burst tokens exhausted for %s, waiting %.3fs", endpoint, wait_time)
                 time.sleep(wait_time)
                 self.state.burst_tokens = 0.0
-                self.state.last_request_time = now + wait_time
+                # Record when the wait ended, not when it was planned to end: time spent
+                # before or beyond the sleep must not count as recovered tokens.
+                self.state.last_request_time = time.time()
                 return
 
             # Calculate delay based on strategy

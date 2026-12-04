@@ -667,8 +667,8 @@ class TestEnhancedUserAssociationMigrator:
             {"username": "john.doe"},
         )
 
-        # Mock successful Rails execution
-        op_client.rails_client.execute.return_value = {"status": "success"}
+        # Mock successful Rails execution: the script reports no failed key
+        op_client.rails_client.execute.return_value = "Errors: 0\nJ2O_AUTHOR_FAILED_KEYS=[]"
 
         work_package_mapping = {"wp1": {"jira_key": "TEST-123", "openproject_id": 1001}}
 

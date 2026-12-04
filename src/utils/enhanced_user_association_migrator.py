@@ -32,6 +32,8 @@ from src.utils.validators import validate_jira_key
 
 _REFRESHED_MAPPING_MESSAGE = "Successfully refreshed mapping for %s"
 _ENHANCED_USER_MAPPINGS_FILE = "enhanced_user_mappings.json"
+# Line prefix of the author script's JSON list of Jira keys whose update failed.
+_AUTHOR_FAILED_KEYS_MARKER = "J2O_AUTHOR_FAILED_KEYS="
 
 
 # =============================================================================
@@ -2501,17 +2503,24 @@ class EnhancedUserAssociationMigrator:
             # Execute via Rails console
             result = self.op_client.rails_client.execute(script)
 
-            # The script only updates operations whose work package is mapped; keep the
-            # others queued for a later call with a fuller mapping.
-            unmapped = [
+            # The script rescues each update and prints the Jira keys that failed. Without
+            # that line nothing is confirmed, so every operation stays queued.
+            failed_keys = self._parse_failed_author_keys(result)
+            if failed_keys is None:
+                return {"processed": 0, "errors": ["author script printed no result line"], "result": result}
+
+            # An unmapped operation gets no update and a failed one is retried, so both stay queued.
+            kept = [
                 operation
                 for operation in self._rails_operations_cache
-                if not self._find_work_package_id(work_package_mapping, operation["jira_key"])
+                if operation["jira_key"] in failed_keys
+                or not self._find_work_package_id(work_package_mapping, operation["jira_key"])
             ]
-            processed_count = len(self._rails_operations_cache) - len(unmapped)
-            self._rails_operations_cache[:] = unmapped
+            processed_count = len(self._rails_operations_cache) - len(kept)
+            self._rails_operations_cache[:] = kept
 
-            return {"processed": processed_count, "errors": [], "result": result}
+            errors = [f"author update failed for {key}" for key in sorted(failed_keys)]
+            return {"processed": processed_count, "errors": errors, "result": result}
         except (OSError, subprocess.SubprocessError, ValueError) as e:
             self.logger.exception(
                 "Failed to execute Rails author operations due to process/file error: %s",
@@ -2525,6 +2534,22 @@ class EnhancedUserAssociationMigrator:
             )
             # Do not count as processed on failure; leave cache intact for retry per tests
             return {"processed": 0, "errors": [str(e)]}
+
+    @staticmethod
+    def _parse_failed_author_keys(output: object) -> set[str] | None:
+        """Return the Jira keys the author script reported as failed, or None without its result line."""
+        if not isinstance(output, str):
+            return None
+        match = re.search(rf"^{_AUTHOR_FAILED_KEYS_MARKER}(\[.*\])$", output, re.MULTILINE)
+        if not match:
+            return None
+        try:
+            keys = json.loads(match.group(1))
+        except json.JSONDecodeError:
+            return None
+        if not isinstance(keys, list):
+            return None
+        return {str(key) for key in keys}
 
     @staticmethod
     def _find_work_package_id(work_package_mapping: dict[str, Any], jira_key: str) -> Any:
@@ -2622,6 +2647,7 @@ class EnhancedUserAssociationMigrator:
                 '  puts "Errors encountered:"',
                 '  errors.each { |error| puts "  #{error[:jira_key]}: #{error[:error]}" }',
                 "end",
+                f'puts "{_AUTHOR_FAILED_KEYS_MARKER}#{{errors.map {{ |error| error[:jira_key] }}.to_json}}"',
                 "",
                 "# Return results",
                 "{operations: operations, errors: errors}",

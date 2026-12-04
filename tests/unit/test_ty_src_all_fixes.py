@@ -7,11 +7,13 @@ Each test builds the collaborator with ``create_autospec`` so a call to a method
 class does not have fails, which plain ``MagicMock`` doubles hid.
 """
 
+from types import MappingProxyType
 from unittest.mock import MagicMock, create_autospec
 
 from src.infrastructure.jira.jira_client import JiraClient
 from src.infrastructure.openproject.rails_console_client import RailsConsoleClient
 from src.utils.enhanced_user_association_migrator import EnhancedUserAssociationMigrator
+from src.utils.markdown_converter import MarkdownConverter
 
 
 def _bare_migrator() -> EnhancedUserAssociationMigrator:
@@ -37,7 +39,7 @@ def test_execute_rails_author_operations_uses_rails_console_execute() -> None:
     """RailsConsoleClient has no ``execute_script``; the author script runs through ``execute``."""
     migrator = _bare_migrator()
     rails_client = create_autospec(RailsConsoleClient, instance=True)
-    rails_client.execute.return_value = "Author preservation completed:"
+    rails_client.execute.return_value = "Author preservation completed:\nJ2O_AUTHOR_FAILED_KEYS=[]"
     migrator.op_client = MagicMock(rails_client=rails_client)
     migrator._queue_rails_author_operation("TEST-1", 7, {"username": "j.doe"})
 
@@ -54,7 +56,7 @@ def test_execute_rails_author_operations_keeps_unmapped_operations_queued() -> N
     """An operation without a mapped work package gets no update, so it is neither counted nor dropped."""
     migrator = _bare_migrator()
     rails_client = create_autospec(RailsConsoleClient, instance=True)
-    rails_client.execute.return_value = "Author preservation completed:"
+    rails_client.execute.return_value = "Author preservation completed:\nJ2O_AUTHOR_FAILED_KEYS=[]"
     migrator.op_client = MagicMock(rails_client=rails_client)
     migrator._queue_rails_author_operation("TEST-1", 7, {"username": "j.doe"})
     migrator._queue_rails_author_operation("TEST-2", 8, {"username": "m.roe"})
@@ -63,3 +65,64 @@ def test_execute_rails_author_operations_keeps_unmapped_operations_queued() -> N
 
     assert result["processed"] == 1
     assert [operation["jira_key"] for operation in migrator._rails_operations_cache] == ["TEST-2"]
+
+
+def test_execute_rails_author_operations_keeps_failed_updates_queued() -> None:
+    """A Ruby update the script rescued is reported and stays queued; the successful one leaves."""
+    migrator = _bare_migrator()
+    rails_client = create_autospec(RailsConsoleClient, instance=True)
+    rails_client.execute.return_value = 'Errors: 1\nJ2O_AUTHOR_FAILED_KEYS=["TEST-2"]'
+    migrator.op_client = MagicMock(rails_client=rails_client)
+    migrator._queue_rails_author_operation("TEST-1", 7, {"username": "j.doe"})
+    migrator._queue_rails_author_operation("TEST-2", 8, {"username": "m.roe"})
+    mapping = {
+        "wp1": {"jira_key": "TEST-1", "openproject_id": 42},
+        "wp2": {"jira_key": "TEST-2", "openproject_id": 43},
+    }
+
+    result = migrator.execute_rails_author_operations(mapping)
+
+    assert result["processed"] == 1
+    assert result["errors"] == ["author update failed for TEST-2"]
+    assert [operation["jira_key"] for operation in migrator._rails_operations_cache] == ["TEST-2"]
+
+
+def test_execute_rails_author_operations_without_result_line_keeps_everything_queued() -> None:
+    """Output without the result line confirms nothing, so no operation leaves the queue."""
+    migrator = _bare_migrator()
+    rails_client = create_autospec(RailsConsoleClient, instance=True)
+    rails_client.execute.return_value = "Author preservation completed:"
+    migrator.op_client = MagicMock(rails_client=rails_client)
+    migrator._queue_rails_author_operation("TEST-1", 7, {"username": "j.doe"})
+
+    result = migrator.execute_rails_author_operations({"wp": {"jira_key": "TEST-1", "openproject_id": 42}})
+
+    assert result["processed"] == 0
+    assert result["errors"] == ["author script printed no result line"]
+    assert [operation["jira_key"] for operation in migrator._rails_operations_cache] == ["TEST-1"]
+
+
+def test_author_preservation_script_prints_failed_keys() -> None:
+    """The generated script ends by printing the failed Jira keys under the parsed prefix."""
+    migrator = _bare_migrator()
+    migrator._queue_rails_author_operation("TEST-1", 7, {"username": "j.doe"})
+
+    script = migrator._generate_author_preservation_script({"wp": {"jira_key": "TEST-1", "openproject_id": 42}})
+
+    assert 'puts "J2O_AUTHOR_FAILED_KEYS=#{errors.map { |error| error[:jira_key] }.to_json}"' in script
+
+
+def test_markdown_converter_copies_a_read_only_user_mapping() -> None:
+    """convert_with_context() updates user_mapping in place, so a read-only mapping must be copied."""
+    converter = MarkdownConverter(user_mapping=MappingProxyType({"alice": "alice"}))
+
+    converter.convert_with_context("text", {"user_mapping": {"bob": "bob"}})
+
+    assert converter.user_mapping == {"alice": "alice", "bob": "bob"}
+
+
+def test_markdown_converter_keeps_the_callers_dict() -> None:
+    """A caller's dict stays the same object, so the caller sees context updates."""
+    user_mapping = {"alice": "alice"}
+
+    assert MarkdownConverter(user_mapping=user_mapping).user_mapping is user_mapping

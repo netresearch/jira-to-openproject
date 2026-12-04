@@ -21,6 +21,13 @@ logger = logging.getLogger(__name__)
 type MentionTarget = str | int | dict[str, Any]
 
 
+def _mutable_mentions(mapping: Mapping[str, MentionTarget] | None) -> dict[str, MentionTarget]:
+    """Return a caller's non-empty dict itself, and a new dict for any other mapping."""
+    if isinstance(mapping, dict) and mapping:
+        return cast("dict[str, MentionTarget]", mapping)
+    return dict(mapping or {})
+
+
 class MarkdownConverter:
     """Converts Jira wiki markup to OpenProject markdown format.
 
@@ -53,11 +60,12 @@ class MarkdownConverter:
                               Used to convert attachment references to OpenProject API URLs
 
         """
-        # Mapping accepts dict[str, str] and other value subsets (dict is invariant). The cast keeps
-        # the caller's dict object, as before; convert_with_context() updates user_mapping in place.
-        self.user_mapping = cast("dict[str, MentionTarget]", user_mapping or {})
+        # Mapping accepts dict[str, str] and other value subsets (dict is invariant). A caller's dict
+        # is kept, as before; convert_with_context() updates user_mapping in place, so a read-only
+        # mapping is copied.
+        self.user_mapping = _mutable_mentions(user_mapping)
         self.work_package_mapping = work_package_mapping or {}
-        self.account_id_mapping = cast("dict[str, MentionTarget]", account_id_mapping or {})
+        self.account_id_mapping = _mutable_mentions(account_id_mapping)
         self.attachment_mapping = attachment_mapping or {}
 
         # Current Jira issue key context for attachment resolution
