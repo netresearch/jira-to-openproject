@@ -12,7 +12,7 @@ import time
 from dataclasses import dataclass, field
 from enum import Enum
 from threading import Lock
-from typing import Any
+from typing import Any, cast
 
 from src.display import configure_logging
 from src.utils.config_validation import ConfigurationValidationError, SecurityValidator
@@ -70,13 +70,14 @@ class RateLimitConfig:
             )
 
             # Validate capacity and rate parameters
-            self.burst_capacity = SecurityValidator.validate_numeric_parameter(
-                "burst_capacity",
-                self.burst_capacity,
+            # NUMERIC_BOUNDS coerces burst_capacity and retry_attempts to int.
+            self.burst_capacity = cast(
+                "int",
+                SecurityValidator.validate_numeric_parameter("burst_capacity", self.burst_capacity),
             )
-            self.circuit_breaker_threshold = SecurityValidator.validate_numeric_parameter(
-                "retry_attempts",
-                self.circuit_breaker_threshold,
+            self.circuit_breaker_threshold = cast(
+                "int",
+                SecurityValidator.validate_numeric_parameter("retry_attempts", self.circuit_breaker_threshold),
             )  # Reuse retry_attempts bounds
 
             # Validate factor parameters
@@ -131,7 +132,7 @@ class RateLimitState:
     """Current state of rate limiting."""
 
     current_delay: float = 0.1
-    burst_tokens: int = 10
+    burst_tokens: float = 10
     last_request_time: float = 0.0
     consecutive_failures: int = 0
     circuit_breaker_open: bool = False
@@ -156,7 +157,7 @@ class RateLimiter:
     - Different strategies for different API endpoints
     """
 
-    def __init__(self, config: RateLimitConfig = None) -> None:
+    def __init__(self, config: RateLimitConfig | None = None) -> None:
         """Initialize the rate limiter.
 
         Args:
@@ -195,8 +196,11 @@ class RateLimiter:
 
             # Handle burst tokens
             if self.config.strategy == RateLimitStrategy.BURST:
+                # Re-read the clock: current_time is stale after waiting for the lock.
+                now = time.time()
                 # Recover tokens based on time passed
-                time_since_last = current_time - self.state.last_request_time
+                # A clock set back must not turn into negative tokens and a long wait.
+                time_since_last = max(0.0, now - self.state.last_request_time)
                 tokens_to_add = time_since_last * self.config.burst_recovery_rate
                 self.state.burst_tokens = min(
                     self.config.burst_capacity,
@@ -205,8 +209,18 @@ class RateLimiter:
 
                 if self.state.burst_tokens >= 1.0:
                     self.state.burst_tokens -= 1.0
-                    self.state.last_request_time = current_time
+                    self.state.last_request_time = now
                     return  # No delay needed
+
+                # Out of tokens: wait until one has recovered, then spend it.
+                wait_time = (1.0 - self.state.burst_tokens) / self.config.burst_recovery_rate
+                logger.debug("Burst tokens exhausted for %s, waiting %.3fs", endpoint, wait_time)
+                time.sleep(wait_time)
+                self.state.burst_tokens = 0.0
+                # Record when the wait ended, not when it was planned to end: time spent
+                # before or beyond the sleep must not count as recovered tokens.
+                self.state.last_request_time = time.time()
+                return
 
             # Calculate delay based on strategy
             delay = self._calculate_delay()

@@ -32,6 +32,8 @@ from src.infrastructure.jira.jira_client import (
     JiraConnectionError,
     JiraServiceUnavailableError,
     _assert_json_response,
+    jira_session,
+    require_jira,
 )
 from src.utils.performance_optimizer import cached
 
@@ -117,7 +119,7 @@ class JiraProjectService:
         client = self._client
         detail = None
         try:
-            detail = client.jira.project(project.id)
+            detail = require_jira(client.jira).project(project.id)
         except Exception as exc:
             self._logger.debug(
                 "Failed to fetch detailed project metadata for %s: %s",
@@ -355,7 +357,7 @@ class JiraProjectService:
         self._logger.debug("Fetching Jira permission scheme for project '%s'", project_key)
 
         try:
-            response = client.jira._session.get(path)
+            response = jira_session(client.jira).get(path)
             if response.status_code == HTTP_NOT_FOUND:
                 return {}
             response.raise_for_status()
@@ -371,43 +373,40 @@ class JiraProjectService:
         """Get comprehensive project metadata with caching."""
         client = self._client
         try:
-            project = client.jira.project(project_key)
+            jira = require_jira(client.jira)
+            project = jira.project(project_key)
+            lead = project.raw.get("lead") or {}
 
-            # Get additional metadata
-            issue_types = client.jira.createmeta_issuetypes(project.key)
-            statuses = client.jira.project_status(project.key)
+            # GET project/{key}/statuses: the project's issue types, each with its statuses.
+            issue_types = jira.issue_types_for_project(project.key)
+            statuses = {status["id"]: status for it in issue_types for status in it.raw.get("statuses") or []}
 
             return {
                 "project": {
                     "id": project.id,
                     "key": project.key,
                     "name": project.name,
-                    "description": getattr(project, "description", ""),
-                    "lead": (
-                        getattr(project, "lead", {}).get("name", "Unknown") if hasattr(project, "lead") else "Unknown"
-                    ),
-                    "project_type_key": getattr(project, "projectTypeKey", "software"),
+                    "description": project.raw.get("description", ""),
+                    "lead": lead.get("name", "Unknown"),
+                    "project_type_key": project.raw.get("projectTypeKey", "software"),
                 },
                 "issue_types": [
                     {
                         "id": it.id,
                         "name": it.name,
-                        "description": getattr(it, "description", ""),
-                        "subtask": getattr(it, "subtask", False),
+                        "description": it.raw.get("description", ""),
+                        "subtask": it.raw.get("subtask", False),
                     }
                     for it in issue_types
                 ],
                 "statuses": [
                     {
-                        "id": status.id,
-                        "name": status.name,
-                        "description": getattr(status, "description", ""),
-                        "category": getattr(status, "statusCategory", {}).get(
-                            "name",
-                            "Unknown",
-                        ),
+                        "id": status["id"],
+                        "name": status["name"],
+                        "description": status.get("description", ""),
+                        "category": (status.get("statusCategory") or {}).get("name", "Unknown"),
                     }
-                    for status in statuses
+                    for status in statuses.values()
                 ],
             }
         except Exception as e:

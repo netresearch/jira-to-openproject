@@ -149,6 +149,7 @@ class OpenProjectWorkPackageService:
         totals: dict[str, Any] = {"updated": 0, "unchanged": 0, "target_changed": 0, "failed": 0, "results": []}
         for start in range(0, len(updates), BATCH_UPDATE_CHUNK_ROWS):
             chunk = updates[start : start + BATCH_UPDATE_CHUNK_ROWS]
+            answer: dict[str, Any]
             try:
                 answer = self._batch_update_chunk(chunk)
                 if not isinstance(answer, dict):

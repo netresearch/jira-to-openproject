@@ -82,14 +82,14 @@ class TestSecurityURLEncoding:
     ) -> None:
         """Verify that _get_jira_user_info correctly URL-encodes usernames to prevent injection."""
         # Arrange
-        migrator_instance.jira_client.get.return_value = MagicMock(status_code=404)
+        migrator_instance.jira_client._make_request.return_value = MagicMock(status_code=404)
 
         # Act
         migrator_instance._get_jira_user_info(username)
 
         # Assert
-        expected_url = f"user/search?username={expected_encoded}"
-        migrator_instance.jira_client.get.assert_called_once_with(expected_url)
+        expected_url = f"/rest/api/2/user/search?username={expected_encoded}"
+        migrator_instance.jira_client._make_request.assert_called_once_with(expected_url)
 
     @pytest.mark.parametrize(
         "malicious_username",
@@ -109,12 +109,12 @@ class TestSecurityURLEncoding:
     ) -> None:
         """Verify that edge case usernames are handled without errors."""
         # Arrange
-        migrator_instance.jira_client.get.return_value = MagicMock(status_code=404)
+        migrator_instance.jira_client._make_request.return_value = MagicMock(status_code=404)
 
         # Act & Assert - Should not raise an exception
         result = migrator_instance._get_jira_user_info(malicious_username)
         assert result is None
-        migrator_instance.jira_client.get.assert_called_once()
+        migrator_instance.jira_client._make_request.assert_called_once()
 
 
 class TestAutoRefreshWorkflow:
@@ -132,7 +132,7 @@ class TestAutoRefreshWorkflow:
         mock_user_response.json.return_value = [
             {"accountId": "123", "displayName": "Stale User"},
         ]
-        migrator_instance.jira_client.get.return_value = mock_user_response
+        migrator_instance.jira_client._make_request.return_value = mock_user_response
 
         with (
             patch.object(
@@ -163,7 +163,7 @@ class TestAutoRefreshWorkflow:
         mock_user_response.json.return_value = [
             {"accountId": "456", "displayName": "Fresh User"},
         ]
-        migrator_instance.jira_client.get.return_value = mock_user_response
+        migrator_instance.jira_client._make_request.return_value = mock_user_response
 
         with (
             patch.object(
@@ -187,7 +187,7 @@ class TestAutoRefreshWorkflow:
         """Verify that is_mapping_stale is only called once per invocation for performance."""
         # Arrange
         username = "test_user"
-        migrator_instance.jira_client.get.return_value = MagicMock(status_code=404)
+        migrator_instance.jira_client._make_request.return_value = MagicMock(status_code=404)
 
         # The is_mapping_stale method is a real method, so we wrap it to count calls
         migrator_instance.is_mapping_stale = MagicMock(return_value=True)
@@ -219,7 +219,7 @@ class TestErrorHandlingAndResilience:
         """Verify that network-related exceptions are caught and handled gracefully."""
         # Arrange
         username = "error_user"
-        migrator_instance.jira_client.get.side_effect = exception
+        migrator_instance.jira_client._make_request.side_effect = exception
 
         # Act
         result = migrator_instance._get_jira_user_info(username)
@@ -239,7 +239,7 @@ class TestErrorHandlingAndResilience:
         mock_response = MagicMock()
         mock_response.status_code = 200
         mock_response.json.side_effect = ValueError("Decoding JSON has failed")
-        migrator_instance.jira_client.get.return_value = mock_response
+        migrator_instance.jira_client._make_request.return_value = mock_response
 
         # Act
         result = migrator_instance._get_jira_user_info(username)
@@ -259,7 +259,7 @@ class TestErrorHandlingAndResilience:
         mock_response = MagicMock()
         mock_response.status_code = 200
         mock_response.json.return_value = []  # Empty list, user not found
-        migrator_instance.jira_client.get.return_value = mock_response
+        migrator_instance.jira_client._make_request.return_value = mock_response
 
         # Act
         result = migrator_instance._get_jira_user_info(username)
@@ -279,7 +279,7 @@ class TestErrorHandlingAndResilience:
         username = "error_user"
         mock_response = MagicMock()
         mock_response.status_code = status_code
-        migrator_instance.jira_client.get.return_value = mock_response
+        migrator_instance.jira_client._make_request.return_value = mock_response
 
         # Act
         result = migrator_instance._get_jira_user_info(username)

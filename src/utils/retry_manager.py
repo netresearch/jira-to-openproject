@@ -10,7 +10,7 @@ network operations, and other potentially unreliable operations during migration
 import asyncio
 import functools
 import time
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from enum import Enum
 from secrets import SystemRandom
@@ -292,7 +292,10 @@ def retry(
 
             if result.success:
                 return result.result  # type: ignore[return-value]
-            raise result.exception  # type: ignore[misc]
+            if result.exception is not None:
+                raise result.exception  # type: ignore[misc]
+            msg = f"Retry of {getattr(func, '__name__', func)!r} made no attempt (max_attempts={max_attempts})"
+            raise RuntimeError(msg)
 
         return wrapper
 
@@ -358,7 +361,7 @@ class AsyncRetryManager:
 
     async def execute_with_retry(
         self,
-        coro_func: Callable[..., object],
+        coro_func: Callable[..., Awaitable[object]],
         *args: object,
         **kwargs: object,
     ) -> RetryResult:

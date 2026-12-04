@@ -10,12 +10,12 @@ import csv
 import io
 import json
 import os
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 from threading import Lock
-from typing import Any, cast
+from typing import Any, TypedDict
 from uuid import uuid4
 
 import psutil
@@ -54,11 +54,11 @@ _UNAVAILABLE_RUN = "Published migration progress is unavailable."
 # FastAPI lifespan), no FileHandler is attached — so importing this
 # module is side-effect-free and safe even when ``var/logs`` is not
 # writable.
-logger: ExtendedLogger = cast("ExtendedLogger", _migration_logger)
+logger: ExtendedLogger = _migration_logger
 
 
 @asynccontextmanager
-async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
     """Initialize shared resources on startup and clean them up on shutdown."""
     global redis_client  # noqa: PLW0603
 
@@ -127,7 +127,18 @@ BACKGROUND_TASKS: set[asyncio.Task[object]] = set()
 
 # Global state for migration tracking
 _LOCAL_STATE_LOCK = Lock()
-migration_state = {
+
+
+class _MigrationState(TypedDict):
+    is_running: bool
+    migration_id: str | None
+    start_time: datetime | None
+    pause_time: datetime | None
+    total_pause_time: int
+    current_component: str | None
+
+
+migration_state: _MigrationState = {
     "is_running": False,
     "migration_id": None,
     "start_time": None,
@@ -289,7 +300,8 @@ def _progress() -> MigrationProgress:
             raise HTTPException(status_code=503, detail=_UNAVAILABLE_RUN, headers=_SNAPSHOT_HEADERS) from exc
     with _LOCAL_STATE_LOCK:
         state = migration_state.copy()
-    if not state["is_running"]:
+    # start_migration_background() sets migration_id whenever it sets is_running.
+    if not state["is_running"] or state["migration_id"] is None:
         return MigrationProgress(migration_id="none", status="idle")
     return MigrationProgress(
         migration_id=state["migration_id"],

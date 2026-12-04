@@ -16,9 +16,9 @@ from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+from jira import Issue
 from pydantic import ValidationError
 
-from jira import Issue
 from src import config
 from src.application.components.base_migration import BaseMigration, register_entity_types
 from src.application.components.issue_security import (

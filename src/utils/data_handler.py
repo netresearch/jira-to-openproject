@@ -170,8 +170,8 @@ def load[T](
 
 
 def load_dict(
-    filename: Path,
-    directory: Path | None = None,
+    filename: str | Path,
+    directory: str | Path | None = None,
     default: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Load dictionary data from a JSON file.

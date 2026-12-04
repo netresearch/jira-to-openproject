@@ -12,6 +12,7 @@ import logging
 from collections.abc import Callable
 from datetime import UTC, datetime
 from itertools import chain
+from typing import cast
 
 from src.utils.idempotency_manager import get_idempotency_manager
 
@@ -78,7 +79,7 @@ def with_idempotency(
             def execute_and_process() -> object:
                 logger.debug(
                     "Executing function %s with idempotency key %s",
-                    func.__name__,
+                    getattr(func, "__name__", func),
                     idempotency_key,
                 )
                 result = func(*args, **kwargs)
@@ -103,8 +104,8 @@ def with_idempotency(
             return cached_result.value
 
         # Add idempotency metadata
-        wrapper._has_idempotency = True
-        wrapper._original_function = func
+        wrapper._has_idempotency = True  # ty: ignore[missing-attribute]  # marker attribute on the wrapper
+        wrapper._original_function = func  # ty: ignore[missing-attribute]  # marker attribute on the wrapper
 
         return wrapper
 
@@ -123,7 +124,7 @@ def extract_headers_from_kwargs(key: str = "headers") -> Callable:
     """
 
     def extractor(*_args: object, **kwargs: object) -> dict[str, str]:
-        return kwargs.get(key, {})
+        return cast("dict[str, str]", kwargs.get(key, {}))
 
     return extractor
 

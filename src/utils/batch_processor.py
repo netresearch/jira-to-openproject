@@ -16,13 +16,13 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
 from itertools import chain
 from pathlib import Path
-from typing import Any, BinaryIO, TypeVar
+from typing import Any, BinaryIO, TypeVar, cast
 
 import ijson
 
 from src import config
 from src.utils.config_validation import ConfigurationValidationError, SecurityValidator
-from src.utils.rate_limiter import RateLimiter
+from src.utils.rate_limiter import RateLimitConfig, RateLimiter, RateLimitStrategy
 
 T = TypeVar("T")
 R = TypeVar("R")
@@ -65,18 +65,19 @@ class ThreadSafeBatchProcessor[T, R]:
         retry_attempts: int = 3,
     ) -> None:
         # Comprehensive input validation using SecurityValidator
+        # NUMERIC_BOUNDS coerces these names to int.
         try:
-            self.batch_size = SecurityValidator.validate_numeric_parameter(
-                "batch_size",
-                batch_size,
+            self.batch_size = cast(
+                "int",
+                SecurityValidator.validate_numeric_parameter("batch_size", batch_size),
             )
-            self.max_workers = SecurityValidator.validate_numeric_parameter(
-                "max_workers",
-                max_workers,
+            self.max_workers = cast(
+                "int",
+                SecurityValidator.validate_numeric_parameter("max_workers", max_workers),
             )
-            self.retry_attempts = SecurityValidator.validate_numeric_parameter(
-                "retry_attempts",
-                retry_attempts,
+            self.retry_attempts = cast(
+                "int",
+                SecurityValidator.validate_numeric_parameter("retry_attempts", retry_attempts),
             )
 
             # Validate resource allocation to prevent system overload
@@ -191,7 +192,7 @@ class ThreadSafeBatchProcessor[T, R]:
             try:
                 # Apply rate limiting if configured
                 if self.rate_limiter:
-                    self.rate_limiter.acquire()
+                    self.rate_limiter.wait_if_needed()
 
                 # Check for shutdown before processing
                 if self._shutdown_event.is_set():
@@ -577,9 +578,13 @@ def create_default_batch_processor(
     # Create rate limiter if enabled
     rate_limiter = None
     if enable_rate_limiting:
+        # Token bucket: burst_size requests at once, refilled at rate_limit requests per second.
         rate_limiter = RateLimiter(
-            calls_per_second=config.migration_config.get("rate_limit", 10),
-            burst_size=config.migration_config.get("burst_size", 20),
+            RateLimitConfig(
+                strategy=RateLimitStrategy.BURST,
+                burst_capacity=config.migration_config.get("burst_size", 20),
+                burst_recovery_rate=config.migration_config.get("rate_limit", 10),
+            ),
         )
 
     return ThreadSafeBatchProcessor(

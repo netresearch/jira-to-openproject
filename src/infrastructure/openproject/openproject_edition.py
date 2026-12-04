@@ -77,12 +77,13 @@ def detect_edition(rails: RailsReader, api: ApiReader) -> Edition:
     disagreement means Community; a failed or malformed answer raises.
     """
     answer = rails.execute_json_query(_RAILS_EDITION)
-    _require(
+    if not (
         isinstance(answer, dict)
         and set(answer) == {"host_name", *FEATURES}
-        and all(type(answer[name]) is bool for name in FEATURES),
-        "Malformed Enterprise token answer from Rails",
-    )
+        and all(type(answer[name]) is bool for name in FEATURES)
+    ):
+        msg = "Malformed Enterprise token answer from Rails"
+        raise EditionError(msg)
     configuration = api.get("/api/v3/configuration")
     _require(isinstance(configuration, dict), "Malformed OpenProject configuration")
     features = configuration.get("availableFeatures")
@@ -116,7 +117,9 @@ def detect_edition(rails: RailsReader, api: ApiReader) -> Edition:
 def administrators(rails: RailsReader) -> list[dict[str, Any]]:
     """Every non-deleted OpenProject administrator with ID, login and status."""
     rows = rails.execute_json_query(_RAILS_ADMINS)
-    _require(isinstance(rows, list), "Malformed administrator list")
+    if not isinstance(rows, list):
+        msg = "Malformed administrator list"
+        raise EditionError(msg)
     for row in rows:
         _require(
             isinstance(row, dict)

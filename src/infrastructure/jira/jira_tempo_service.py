@@ -39,6 +39,7 @@ from src.infrastructure.jira.jira_client import (
     JiraServiceUnavailableError,
     _assert_json_response,
     http_status_from_error,
+    jira_session,
 )
 from src.utils.timezone import UTC
 
@@ -308,7 +309,7 @@ class JiraTempoService:
                 {k: v for k, v in params.items() if k != "limit"},
             )
 
-            response = self._client.jira._session.get(
+            response = jira_session(self._client.jira).get(
                 f"{self._client.base_url}{path}",
                 params=params,
             )
@@ -371,7 +372,7 @@ class JiraTempoService:
         return []
 
     def _work_attribute_catalogue(self, path: str) -> list[dict[str, Any]]:
-        response = self._client.jira._session.get(f"{self._client.base_url}{path}")
+        response = jira_session(self._client.jira).get(f"{self._client.base_url}{path}")
         if response.status_code != HTTP_OK:
             self._client._handle_response(response)
             msg = f"Unexpected HTTP {response.status_code} for {path}"
@@ -434,7 +435,7 @@ class JiraTempoService:
         path = "/rest/tempo-timesheets/3/worklogs"
 
         request_start = time.time()
-        response = self._client.jira._session.get(
+        response = jira_session(self._client.jira).get(
             f"{self._client.base_url}{path}",
             params=params,
         )
@@ -521,7 +522,7 @@ class JiraTempoService:
             path = f"/rest/tempo-timesheets/3/worklogs/{tempo_worklog_id}"
             self._logger.debug("Fetching Tempo work log with ID: %s", tempo_worklog_id)
 
-            response = self._client.jira._session.get(
+            response = jira_session(self._client.jira).get(
                 f"{self._client.base_url}{path}",
             )
 

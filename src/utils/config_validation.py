@@ -10,7 +10,7 @@ and string sanitization to prevent resource exhaustion and security vulnerabilit
 import logging
 import re
 from pathlib import Path
-from typing import Any
+from typing import Any, ClassVar, Literal, TypedDict, overload
 
 logger = logging.getLogger(__name__)
 
@@ -60,6 +60,12 @@ class ConfigurationValidationError(Exception):
         return value_str
 
 
+class _NumericBounds(TypedDict):
+    min: float
+    max: float
+    type: type[int | float]
+
+
 class SecurityValidator:
     """Centralized validation utilities with security-focused bounds checking and sanitization."""
 
@@ -71,7 +77,7 @@ class SecurityValidator:
     # machines with 12+ cores ran fine while 4-core CI runners rejected the
     # same configuration. Use absolute constants instead — capping at the
     # host CPU count is operator hygiene, not a security concern.
-    NUMERIC_BOUNDS = {
+    NUMERIC_BOUNDS: ClassVar[dict[str, _NumericBounds]] = {
         # Core processing parameters
         "batch_size": {"min": 1, "max": 500, "type": int},
         "max_workers": {"min": 1, "max": 32, "type": int},
@@ -142,6 +148,24 @@ class SecurityValidator:
     SAFE_FILENAME_PATTERN = re.compile(r"^[a-zA-Z0-9._-]+$")
     SAFE_IDENTIFIER_PATTERN = re.compile(r"^[a-zA-Z][a-zA-Z0-9_-]*$")
     NUMERIC_STRING_PATTERN = re.compile(r"^[+-]?(?:\d++(?:\.\d+)?|\.\d+)$", re.ASCII)
+
+    @classmethod
+    @overload
+    def validate_numeric_parameter(
+        cls,
+        name: str,
+        value: Any,
+        allow_none: Literal[False] = False,
+    ) -> int | float: ...
+
+    @classmethod
+    @overload
+    def validate_numeric_parameter(
+        cls,
+        name: str,
+        value: Any,
+        allow_none: bool,
+    ) -> int | float | None: ...
 
     @classmethod
     def validate_numeric_parameter(

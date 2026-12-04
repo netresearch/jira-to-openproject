@@ -29,7 +29,7 @@ work unchanged.
 from __future__ import annotations
 
 import json
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path, PurePosixPath
 from tempfile import TemporaryDirectory
@@ -90,7 +90,7 @@ class OpenProjectMembershipService:
     # ── group membership ────────────────────────────────────────────────
 
     @contextmanager
-    def _assignment_files(self, assignments: list[dict[str, Any]]) -> Iterator[tuple[Path, Path, Path]]:
+    def _assignment_files(self, assignments: list[dict[str, Any]]) -> Generator[tuple[Path, Path, Path]]:
         """Stage membership data in private per-call directories on both systems."""
         client = self._client
         root = Path(client.file_manager.data_dir)

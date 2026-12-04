@@ -7,6 +7,7 @@ from collections.abc import Callable, Iterator
 from itertools import islice
 
 from jira import Issue
+
 from src.infrastructure.jira.jira_client import JiraApiError
 
 

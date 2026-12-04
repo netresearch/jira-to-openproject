@@ -26,6 +26,7 @@ from src.infrastructure.jira.jira_client import (
     JiraApiError,
     JiraConnectionError,
     http_status_from_error,
+    jira_session,
 )
 
 if TYPE_CHECKING:
@@ -52,7 +53,7 @@ class JiraReportingService:
     # ── reads ────────────────────────────────────────────────────────────
 
     def _fetch_favourites(self) -> list[dict[str, Any]]:
-        fav_resp = self._client.jira._session.get(
+        fav_resp = jira_session(self._client.jira).get(
             f"{self._client.base_url}/rest/api/2/filter/favourite",
         )
         fav_resp.raise_for_status()
@@ -70,7 +71,7 @@ class JiraReportingService:
 
         try:
             try:
-                response = self._client.jira._session.get(
+                response = jira_session(self._client.jira).get(
                     f"{self._client.base_url}/rest/api/2/filter/search",
                     params={"startAt": 0, "maxResults": 1000},
                 )
@@ -133,7 +134,7 @@ class JiraReportingService:
         self._logger.info("Fetching Jira dashboards")
 
         try:
-            response = self._client.jira._session.get(url)
+            response = jira_session(self._client.jira).get(url)
             response.raise_for_status()
             payload = response.json()
             values = payload.get("dashboards") if isinstance(payload, dict) else None
@@ -155,7 +156,7 @@ class JiraReportingService:
         self._logger.debug("Fetching dashboard details for %s", dashboard_id)
 
         try:
-            response = self._client.jira._session.get(url)
+            response = jira_session(self._client.jira).get(url)
             response.raise_for_status()
             payload = response.json()
             if not isinstance(payload, dict):

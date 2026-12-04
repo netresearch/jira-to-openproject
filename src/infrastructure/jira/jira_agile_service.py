@@ -27,6 +27,7 @@ from src.infrastructure.jira.jira_client import (
     JiraApiError,
     JiraClient,
     JiraConnectionError,
+    jira_session,
 )
 
 
@@ -84,7 +85,7 @@ class JiraAgileService:
                 "startAt": len(issues),
                 "maxResults": 50,
             }
-            response = client.jira._session.get(url, params=params)
+            response = jira_session(client.jira).get(url, params=params)
             response.raise_for_status()
             page = response.json()
             if page["startAt"] != len(issues) or (total is not None and total != page["total"]):
@@ -117,7 +118,7 @@ class JiraAgileService:
         items: list[dict[str, Any]] = []
         try:
             while True:
-                response = client.jira._session.get(url, params={**scope, "startAt": len(items), "maxResults": 50})
+                response = jira_session(client.jira).get(url, params={**scope, "startAt": len(items), "maxResults": 50})
                 response.raise_for_status()
                 page = response.json()
                 values = page["values"]
@@ -148,7 +149,7 @@ class JiraAgileService:
         self._logger.debug("Fetching board configuration for %s", board_id)
 
         try:
-            response = client.jira._session.get(url)
+            response = jira_session(client.jira).get(url)
             response.raise_for_status()
             payload = response.json()
             if not isinstance(payload, dict):
@@ -162,7 +163,7 @@ class JiraAgileService:
 
     def _sprint_page(self, url: str, params: dict[str, Any]) -> Any:
         try:
-            response = self._client.jira._session.get(url, params=params)
+            response = jira_session(self._client.jira).get(url, params=params)
             response.raise_for_status()
         except JiraApiError as exc:
             if "doesn't support sprints" in str(exc):

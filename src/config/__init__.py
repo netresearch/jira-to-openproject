@@ -130,8 +130,8 @@ def _notice(
 
 # Attach to the Logger class so every logger gets the extended methods.
 # Idempotent — re-assigning the same function on re-import is a no-op.
-logging.Logger.success = _success  # type: ignore[attr-defined,assignment]
-logging.Logger.notice = _notice  # type: ignore[attr-defined,assignment]
+logging.Logger.success = _success  # type: ignore[attr-defined,assignment]  # ty: ignore[missing-attribute]  # monkey-patch
+logging.Logger.notice = _notice  # type: ignore[attr-defined,assignment]  # ty: ignore[missing-attribute]  # monkey-patch
 
 
 # Logger is configured lazily by ``bootstrap()``. Until then, it is a plain
@@ -263,8 +263,10 @@ class _MappingsProxy:
         setattr(get_mappings(), name, value)
 
 
-# Backward compatibility - seamless access for existing code using config.mappings
-mappings = _MappingsProxy()
+# Backward compatibility - seamless access for existing code using config.mappings.
+# The proxy forwards every attribute to the Mappings instance, so callers see the
+# Mappings interface.
+mappings: Mappings = cast("Mappings", _MappingsProxy())
 
 
 # Expose the function to get the full config

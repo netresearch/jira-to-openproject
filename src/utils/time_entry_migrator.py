@@ -19,7 +19,7 @@ from collections import Counter, defaultdict
 from collections.abc import Callable, Iterator
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
-from typing import Any, TypedDict
+from typing import Any, NotRequired, TypedDict
 
 from src import config
 from src.application.components.work_package_files import write_issue_snapshot
@@ -105,7 +105,13 @@ def _filter_already_migrated_entries(
     for e in entries:
         meta = e.get("_meta") if isinstance(e, dict) else None
         key = meta.get("jira_worklog_key") if isinstance(meta, dict) else None
-        if isinstance(key, str) and key and key in existing_keys and not meta.get("tempo_archive"):
+        if (
+            isinstance(meta, dict)
+            and isinstance(key, str)
+            and key
+            and key in existing_keys
+            and not meta.get("tempo_archive")
+        ):
             skipped += 1
             continue
         kept.append(e)
@@ -127,6 +133,7 @@ class TimeEntryMigrationResult(TypedDict):
     errors: list[str]
     warnings: list[str]
     processing_time_seconds: float
+    tempo_fields_changed: NotRequired[int]  # set by _record_migration_totals()
 
 
 class TimeEntryMigrator:
@@ -249,10 +256,12 @@ class TimeEntryMigrator:
 
     @staticmethod
     def _expanded_user_mapping(user_data: dict[str, Any]) -> dict[str, int]:
-        expanded = {}
+        expanded: dict[str, int] = {}
         ambiguous: set[str] = set()
         for source_key, record in user_data.items():
-            entry = record if isinstance(record, dict) else {"jira_key": source_key, "openproject_id": record}
+            entry: dict[str, Any] = (
+                record if isinstance(record, dict) else {"jira_key": source_key, "openproject_id": record}
+            )
             op_id = entry.get("openproject_id")
             if op_id:
                 aliases = (
@@ -620,7 +629,7 @@ class TimeEntryMigrator:
         try:
             activities = self.op_client.get_time_entry_activities()
             self.activity_mapping = {
-                activity.get("name", "").lower(): activity.get("id")
+                activity.get("name", "").lower(): activity["id"]
                 for activity in activities
                 if activity.get("name") and activity.get("id") is not None
             }

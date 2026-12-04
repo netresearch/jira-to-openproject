@@ -10,10 +10,22 @@ visual fidelity and functionality while adapting to OpenProject's dialect.
 
 import logging
 import re
+from collections.abc import Mapping
 from html import escape
-from typing import Any
+from typing import Any, cast
 
 logger = logging.getLogger(__name__)
+
+# A mention target: an OpenProject login or user id (rendered as "@<value>"), or a dict with
+# 'op_id' and 'op_login' (rendered as a mention tag).
+type MentionTarget = str | int | dict[str, Any]
+
+
+def _mutable_mentions(mapping: Mapping[str, MentionTarget] | None) -> dict[str, MentionTarget]:
+    """Return a caller's non-empty dict itself, and a new dict for any other mapping."""
+    if isinstance(mapping, dict) and mapping:
+        return cast("dict[str, MentionTarget]", mapping)
+    return dict(mapping or {})
 
 
 class MarkdownConverter:
@@ -33,24 +45,27 @@ class MarkdownConverter:
 
     def __init__(
         self,
-        user_mapping: dict[str, str] | None = None,
+        user_mapping: Mapping[str, MentionTarget] | None = None,
         work_package_mapping: dict[str, int] | None = None,
-        account_id_mapping: dict[str, str] | None = None,
+        account_id_mapping: Mapping[str, MentionTarget] | None = None,
         attachment_mapping: dict[str, dict[str, int]] | None = None,
     ) -> None:
         """Initialize the markdown converter.
 
         Args:
-            user_mapping: Optional mapping of Jira usernames to OpenProject user logins/IDs
+            user_mapping: Optional mapping of Jira usernames to a MentionTarget
             work_package_mapping: Optional mapping of Jira issue keys to OpenProject work package IDs
-            account_id_mapping: Optional mapping of Jira accountIds to OpenProject user logins/IDs
+            account_id_mapping: Optional mapping of Jira accountIds, with the same values as user_mapping
             attachment_mapping: Optional mapping of (jira_key -> {filename -> openproject_attachment_id})
                               Used to convert attachment references to OpenProject API URLs
 
         """
-        self.user_mapping = user_mapping or {}
+        # Mapping accepts dict[str, str] and other value subsets (dict is invariant). A caller's dict
+        # is kept, as before; convert_with_context() updates user_mapping in place, so a read-only
+        # mapping is copied.
+        self.user_mapping = _mutable_mentions(user_mapping)
         self.work_package_mapping = work_package_mapping or {}
-        self.account_id_mapping = account_id_mapping or {}
+        self.account_id_mapping = _mutable_mentions(account_id_mapping)
         self.attachment_mapping = attachment_mapping or {}
 
         # Current Jira issue key context for attachment resolution

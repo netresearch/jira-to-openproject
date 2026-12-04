@@ -18,7 +18,7 @@ from __future__ import annotations
 import warnings
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 import requests
 
@@ -80,7 +80,7 @@ class EnhancedJiraClient(JiraClient):
             # On error, return None for all keys in this batch (tests expect this)
             return dict.fromkeys(issue_keys)
 
-    def batch_get_issues(self, issue_keys: list[str]) -> dict[str, Issue | None]:
+    def batch_get_issues(self, issue_keys: list[str]) -> dict[str, Issue | None]:  # ty: ignore[incompatible-method-override]  # deprecated surface maps failed keys to None
         """Retrieve issues in parallel batches with graceful error handling."""
         if not issue_keys:
             return {}
@@ -169,7 +169,8 @@ class EnhancedJiraClient(JiraClient):
 
             for fut in as_completed(futures):
                 try:
-                    batch_result = fut.result()
+                    # Either one metadata dict or a key-to-metadata mapping (tests patch the futures).
+                    batch_result: dict[str, Any] = fut.result()
                     if isinstance(batch_result, dict) and "key" in batch_result:
                         # Single metadata dict
                         results[batch_result["key"]] = batch_result
@@ -220,7 +221,7 @@ class EnhancedJiraClient(JiraClient):
         cache_key = f"project:{key}"
         cached = self.performance_optimizer.cache.get(cache_key)
         if cached is not None:
-            return cached
+            return cast("dict[str, Any]", cached)
 
         url = f"{self.base_url}/rest/api/2/project/{key}"
         resp = self.session.get(url)
@@ -234,7 +235,7 @@ class EnhancedJiraClient(JiraClient):
         cache_key = "statuses"
         cached = self.performance_optimizer.cache.get(cache_key)
         if cached is not None:
-            return cached
+            return cast("list[dict[str, Any]]", cached)
 
         url = f"{self.base_url}/rest/api/2/status"
         resp = self.session.get(url)
@@ -263,19 +264,19 @@ class EnhancedJiraClient(JiraClient):
         if not self.jira:
             msg = CLIENT_NOT_INITIALIZED
             raise RuntimeError(msg)
-        return self.jira.create_issue(**fields)
+        return self.jira.create_issue(**fields)  # ty: ignore[invalid-argument-type]  # fields are forwarded verbatim to the SDK
 
     def search_issues(self, jql: str, **kwargs: object) -> list[Issue]:
         """Search for Jira issues using JQL via the underlying client."""
         if not self.jira:
             msg = CLIENT_NOT_INITIALIZED
             raise RuntimeError(msg)
-        return self.jira.search_issues(jql, **kwargs)
+        return self.jira.search_issues(jql, **kwargs)  # ty: ignore[no-matching-overload]  # kwargs are forwarded verbatim to the SDK
 
     # ----- Convenience methods (backwards compatibility) -----
-    def get_enhanced_issues(self, project_key: str, **kwargs: object) -> list[dict[str, Any]]:
+    def get_enhanced_issues(self, project_key: str, *, expand_changelog: bool = True) -> list[Issue]:
         """Get issues with enhanced metadata for migration (delegates to base)."""
-        return self.get_issues(project_key, **kwargs)
+        return self.get_all_issues_for_project(project_key, expand_changelog=expand_changelog)
 
     def get_enhanced_users(self, **kwargs: object) -> list[dict[str, Any]]:
         """Get users with enhanced metadata for migration (delegates to base)."""

@@ -19,8 +19,8 @@ from tempfile import gettempdir
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
-    from .docker_client import DockerClient
-    from .ssh_client import SSHClient
+    from .openproject.docker_client import DockerClient
+    from .openproject.ssh_client import SSHClient
 
 logger = logging.getLogger(__name__)
 

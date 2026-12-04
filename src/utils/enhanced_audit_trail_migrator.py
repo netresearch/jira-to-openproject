@@ -14,7 +14,7 @@ This module provides advanced audit trail migration capabilities that:
 """
 
 from pathlib import Path
-from typing import Any, TypedDict
+from typing import Any, NotRequired, TypedDict
 
 from src import config
 from src.display import configure_logging
@@ -25,6 +25,27 @@ from src.utils.markdown_converter import MarkdownConverter
 
 # Get logger from config
 logger = configure_logging("INFO", None)
+
+
+class AuditMigrationResults(TypedDict):
+    """Counters and messages collected during an audit trail migration."""
+
+    total_changelog_entries: int
+    processed_entries: int
+    successful_migrations: int
+    failed_migrations: int
+    skipped_entries: int
+    orphaned_events: int
+    user_attribution_failures: int
+    errors: list[str]
+    warnings: list[str]
+    comments_processed: int
+    rails_execution_success: bool
+    # Legacy report keys read by generate_audit_trail_report()
+    total_issues_processed: NotRequired[int]
+    issues_with_changelog: NotRequired[int]
+    total_audit_events_created: NotRequired[int]
+    processing_errors: NotRequired[list[str]]
 
 
 class AuditEventData(TypedDict):
@@ -67,7 +88,7 @@ class EnhancedAuditTrailMigrator:
         self.project_mapping: dict[str, dict[str, Any]] = {}
 
         # Migration results
-        self.migration_results = {
+        self.migration_results: AuditMigrationResults = {
             "total_changelog_entries": 0,
             "processed_entries": 0,
             "successful_migrations": 0,
@@ -171,7 +192,7 @@ class EnhancedAuditTrailMigrator:
         return value if type(value) is int and value > 0 else None
 
     def _queue_grouped_events(self, audit_events: list[AuditEventData]) -> None:
-        grouped = {}
+        grouped: dict[str, dict[str, Any]] = {}
         for event in audit_events:
             changelog_id = str(event.get("jira_changelog_id", ""))
             if changelog_id not in grouped:

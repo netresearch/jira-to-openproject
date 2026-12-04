@@ -14,7 +14,7 @@ Part of the layered client architecture where:
 
 import json
 import re
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path
 from shlex import quote
@@ -251,7 +251,7 @@ class DockerClient:
             raise ValueError(msg) from e
 
     @contextmanager
-    def _remote_transfer_file(self, filename: str = "payload") -> Iterator[Path]:
+    def _remote_transfer_file(self, filename: str = "payload") -> Generator[Path]:
         """Allocate a private host directory for one transfer in either direction."""
         output, _, status = self.ssh_client.execute_command(
             "env -u TMPDIR mktemp -d -t j2o-transfer.XXXXXXXXXX", check=True
