@@ -31,7 +31,7 @@ if TYPE_CHECKING:
     from src.infrastructure.jira.comment_audience import CommentSelection
 else:
     # At runtime, avoid importing jira to prevent stub issues
-    AtlassianJIRAError = Exception  # type: ignore[misc,assignment]
+    AtlassianJIRAError = Exception
 from src import config
 from src.config import logger
 from src.infrastructure.jira import CLIENT_NOT_INITIALIZED

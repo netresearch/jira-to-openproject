@@ -70,13 +70,14 @@ test = [
 ]
 dev = [
     "pre-commit>=4.7.0",
-    "mypy>=2.4.1",
     "ruff>=0.17.5,<0.18",
     "types-PyYAML>=6.0.12.20261113",
     "types-aiofiles>=25.1.0.20261107",
     "types-requests>=2.33.0.20261030",
     # Architecture enforcement: see .importlinter for Cosmic Python layer contracts.
     "import-linter>=2.17,<3",
+    "ty",
+    "pyrage-stubs>=1.4.0",
 ]
 
 [project.scripts]
@@ -122,60 +123,8 @@ filterwarnings = [
     "ignore:cannot collect test class.*because it has a __init__ constructor:pytest.PytestCollectionWarning",
 ]
 
-[tool.mypy]
-python_version = "3.14"
-warn_unused_configs = true
-disallow_untyped_defs = false
-ignore_missing_imports = true
-strict = false
-enable_error_code = "deprecated"
-explicit_package_bases = true
-namespace_packages = true
-
-# Limit type-checking to production code. Tests and one-off operational scripts
-# are excluded because they intentionally exercise edge cases, mock internals,
-# and rely on duck typing against mocked dependencies.
-files   = ["src"]
-exclude = ['^build/', '^dist/', '^\\.venv/', '^tests/', '^scripts/']
-
-# Migration / client modules bridge untyped JSON from the Jira and OpenProject
-# APIs. Their "errors" are almost all about dict[str, Any] shapes we cannot
-# statically prove. Silence the structural codes on those boundaries while
-# still catching name/import issues.
-[[tool.mypy.overrides]]
-module = [
-    "src.infrastructure.jira.*",
-    "src.infrastructure.openproject.*",
-    "src.application.components.*",
-    "src.utils.*",
-    "src.migration",
-    "src.main",
-    "src.dashboard.app",
-    "src.dashboard.*",
-]
-disable_error_code = [
-    "attr-defined",
-    "operator",
-    "arg-type",
-    "assignment",
-    "union-attr",
-    "var-annotated",
-    "index",
-    "call-arg",
-    "return-value",
-    "method-assign",
-    "call-overload",
-    "list-item",
-    "typeddict-item",
-    "typeddict-unknown-key",
-    "no-redef",
-    "override",
-    "str-bytes-safe",
-    "misc",
-    "dict-item",
-    "has-type",
-    "return",
-]
+[tool.ty.environment]
+python-version = "3.14"
 
 [tool.ruff]
 target-version = "py314"

@@ -332,7 +332,7 @@ class OpenProjectUserService:
             def batch_operation(batch_emails: list[str] = batch_emails) -> list[dict[str, Any]]:
                 # Use safe query builder with ActiveRecord parameterization
                 query = client._build_safe_batch_query("User", "mail", batch_emails)
-                return cast("list[dict[str, Any]]", client.execute_json_query(query))  # type: ignore[return-value]
+                return cast("list[dict[str, Any]]", client.execute_json_query(query))
 
             try:
                 # Execute batch operation with retry logic (with idempotency key propagation)

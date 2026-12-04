@@ -76,7 +76,7 @@ var_dirs: dict[DirType, Path] = {
 # handler configuration in ``bootstrap()`` reads
 # ``migration_config["log_level"]`` directly so CLI/runtime overrides
 # applied between import and bootstrap are honored.
-LOG_LEVEL: LogLevel = migration_config.get("log_level", "DEBUG")  # type: ignore[assignment]
+LOG_LEVEL: LogLevel = migration_config.get("log_level", "DEBUG")
 
 
 # ---------------------------------------------------------------------------
@@ -107,7 +107,7 @@ def _success(
         existing_extra = kwargs.get("extra")
         extra_mapping: dict[str, object] = {}
         if isinstance(existing_extra, dict):
-            extra_mapping.update(existing_extra)  # type: ignore[arg-type]
+            extra_mapping.update(existing_extra)
         extra_mapping["markup"] = True
         self._log(25, f"[success]{message}[/]", args, extra=extra_mapping, stacklevel=2)
 
@@ -123,15 +123,15 @@ def _notice(
         existing_extra = kwargs.get("extra")
         extra_mapping: dict[str, object] = {}
         if isinstance(existing_extra, dict):
-            extra_mapping.update(existing_extra)  # type: ignore[arg-type]
+            extra_mapping.update(existing_extra)
         extra_mapping["markup"] = True
         self._log(21, message, args, extra=extra_mapping, stacklevel=2)
 
 
 # Attach to the Logger class so every logger gets the extended methods.
 # Idempotent — re-assigning the same function on re-import is a no-op.
-logging.Logger.success = _success  # type: ignore[attr-defined,assignment]  # ty: ignore[missing-attribute]  # monkey-patch
-logging.Logger.notice = _notice  # type: ignore[attr-defined,assignment]  # ty: ignore[missing-attribute]  # monkey-patch
+logging.Logger.success = _success  # ty: ignore[missing-attribute]  # monkey-patch
+logging.Logger.notice = _notice  # ty: ignore[missing-attribute]  # monkey-patch
 
 
 # Logger is configured lazily by ``bootstrap()``. Until then, it is a plain

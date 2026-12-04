@@ -127,7 +127,7 @@ class WatcherMigration(BaseMigration):
                 return entry
         return None
 
-    def run(self) -> ComponentResult:  # type: ignore[override]
+    def run(self) -> ComponentResult:
         """Add the Jira watchers of the mapped work packages.
 
         With the level switch on, the level work packages of this run are resolved before any

@@ -21,7 +21,7 @@ Thanks for taking the time to contribute.
 
 - **Python 3.14**, `uv` for dependency management.
 - **Ruff** (`make format`, `make lint`) — most style rules are enforced automatically. See `pyproject.toml` for the active rule set and intentional exceptions.
-- **Mypy** — the project is type-checked; new code should not introduce new errors.
+- **ty** — `uv run ty check` type-checks the whole repository (`src/`, `tests/`, `scripts/` and the rest) and must report zero diagnostics; `make lint` runs it too. Suppress a false positive on its line with `# ty: ignore[<rule>]` and a short reason.
 - **Pytest** — every non-trivial change ships with tests. See `tests/AGENTS.md` and the Golden samples in [`AGENTS.md`](AGENTS.md).
 - **Conventional Commits** — commit messages scope changes (`feat`, `fix`, `refactor`, `docs`, `test`, `build`, `chore`).
 

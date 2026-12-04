@@ -18,9 +18,9 @@ help: ## Show this help message
 	@echo '  exec           Execute command in dev container (e.g., make exec CMD="python --version")'
 	@echo '  install        Install/update Python dependencies'
 	@echo '  test           Run tests in container'
-	@echo '  lint           Run linting (ruff) + mypy'
+	@echo '  lint           Run linting (ruff) + type checking (ty)'
 	@echo '  format         Format code (ruff fmt)'
-	@echo '  type-check     Run type checking'
+	@echo '  type-check     Run type checking (ty)'
 	@echo '  pre-commit     Run pre-commit hooks'
 	@echo ''
 	@echo 'Remote Ops:'
@@ -151,16 +151,20 @@ test-fast: test-prep ## Run fast tests only (unit tests)
 test-live-ssh: test-prep ## Run tests with live SSH connections
 	docker compose exec test sh -lc 'uv run python -m pytest --live-ssh -n auto'
 
-lint: ## Run linting (ruff) + mypy
+lint: ## Run linting (ruff) + type checking (ty)
 	docker compose exec app sh -lc 'uvx ruff check --fix src tests'
-	docker compose exec app sh -lc 'uvx mypy src'
+	$(MAKE) type-check
 
 format: ## Format code (ruff fmt)
 	docker compose exec app sh -lc 'uvx ruff format src tests'
 	# isort replaced by ruff format
 
-type-check: ## Run type checking
-	docker compose exec app sh -lc 'uvx mypy src'
+type-check: ## Run type checking (ty) in the test image, which carries the dev and test extras
+	@mkdir -p var/logs
+	DOCKER_UID=$$(id -u) DOCKER_GID=$$(id -g) docker compose --profile test build test
+	# The image sets PYTHONPATH=/app, which ty reads as an extra search path and which
+	# then reports 11 sibling imports in scripts/ that CI (uv run ty check) does not.
+	DOCKER_UID=$$(id -u) DOCKER_GID=$$(id -g) docker compose --profile test run --rm test env -u PYTHONPATH ty check --python /usr/local/bin/python
 
 pre-commit: ## Run pre-commit hooks
 	docker compose exec app pre-commit run --all-files
@@ -251,7 +255,7 @@ local-test-live-ssh: ## Run tests locally with live SSH connections
 
 local-lint: ## Run linting locally
 	ruff check --fix src tests || uvx ruff check --fix src tests
-	mypy src || uvx mypy src
+	uv run ty check
 
 check-architecture: ## Enforce Cosmic Python layered architecture (import-linter)
 	uv run lint-imports

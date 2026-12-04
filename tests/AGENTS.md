@@ -73,6 +73,6 @@ tests/
 ## Decision Log
 - Commands derived from `pytest.ini`, Makefile dev targets, and existing targeted suites.
 - Flagged dashboard smoke test as legacy to encourage idiomatic pytest patterns.
-- Narrowed mypy scope to `tests/unit/__init__.py` because broader suites fail TypedDict checks and need cleanup.
+- Tests are type-checked by ty (`uv run ty check`) like production code; mark a deliberate test double with `typing.cast` or a targeted `# ty: ignore[<rule>]` with a reason.
 - Host sandbox lacks PyPI connectivity, so execute pytest suites inside the containers or another online environment.
 - Docker-centric targets (`make container-test`, `make container-test-integration`) replace local pytest for reproducibility; GitHub Actions mirrors the unit subset.

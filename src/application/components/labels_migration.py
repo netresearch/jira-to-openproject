@@ -108,7 +108,7 @@ class LabelsMigration(LevelFieldsMigration):  # noqa: D101
             entry = wp_map.get(jira_key)
             if not (isinstance(entry, dict) and entry.get("openproject_id")):
                 continue
-            wp_id = int(entry["openproject_id"])  # type: ignore[arg-type]
+            wp_id = int(entry["openproject_id"])
             # Track project for selective enablement
             project_id = entry.get("openproject_project_id")
             if project_id:

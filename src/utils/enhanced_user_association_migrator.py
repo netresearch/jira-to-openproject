@@ -733,7 +733,7 @@ class EnhancedUserAssociationMigrator:
         # Detect if tests patched the internal helper; if so, prefer it
         patched_internal_helper = False
         try:
-            from unittest.mock import MagicMock  # type: ignore[import-not-found]
+            from unittest.mock import MagicMock
 
             patched_internal_helper = isinstance(self._get_jira_user_info, MagicMock)
         except Exception:

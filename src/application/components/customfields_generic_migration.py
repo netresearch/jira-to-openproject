@@ -171,8 +171,8 @@ class CustomFieldsGenericMigration(LevelFieldsMigration):  # noqa: D101
         return values
 
     def _load(self, mapped: ComponentResult) -> ComponentResult:
-        values_by_wp: dict[int, list[tuple[str, str, str]]] = self._data_dict(mapped).get("values_by_wp", {})  # type: ignore[assignment]
-        wp_to_project: dict[int, int] = self._data_dict(mapped).get("wp_to_project", {})  # type: ignore[assignment]
+        values_by_wp: dict[int, list[tuple[str, str, str]]] = self._data_dict(mapped).get("values_by_wp", {})
+        wp_to_project: dict[int, int] = self._data_dict(mapped).get("wp_to_project", {})
         if not values_by_wp:
             return ComponentResult(success=True, updated=0)
 

@@ -635,7 +635,7 @@ class OpenProjectCustomFieldService:
 
             def batch_operation(_batch_names: list[str] = batch_names) -> list[dict[str, Any]]:
                 query = client._build_safe_batch_query("CustomField", "name", _batch_names)
-                return cast("list[dict[str, Any]]", client.execute_json_query(query))  # type: ignore[return-value]
+                return cast("list[dict[str, Any]]", client.execute_json_query(query))
 
             try:
                 batch_results = client._retry_with_exponential_backoff(

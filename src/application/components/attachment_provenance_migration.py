@@ -99,7 +99,7 @@ class AttachmentProvenanceMigration(BaseMigration):  # noqa: D101
                 if v in umap:
                     rec = umap[v]
                     if isinstance(rec, dict) and rec.get("openproject_id"):
-                        return int(rec["openproject_id"])  # type: ignore[arg-type]
+                        return int(rec["openproject_id"])
         except Exception:
             return None
         return None

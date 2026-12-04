@@ -1791,7 +1791,7 @@ class UserMigration(BaseMigration):
         existing_op_user = self._existing_user_for_mapping(target_mapping)
         if not existing_op_user or not existing_op_user.get("id"):
             return False
-        op_id = int(existing_op_user["id"])  # type: ignore[arg-type]
+        op_id = int(existing_op_user["id"])
         target_mapping["openproject_id"] = op_id
         target_mapping["openproject_login"] = existing_op_user.get("login")
         target_mapping["openproject_email"] = existing_op_user.get(
