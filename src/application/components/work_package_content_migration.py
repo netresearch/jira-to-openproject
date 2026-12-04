@@ -53,7 +53,7 @@ from __future__ import annotations
 import json
 import os
 import re
-from datetime import UTC, date, datetime
+from datetime import date
 from typing import TYPE_CHECKING, Any
 
 from pydantic import ValidationError
@@ -73,7 +73,7 @@ from src.application.components.work_package_migration import WorkPackageMigrati
 from src.application.transformers.issue_transformer import IssueTransformer
 from src.domain.enums import JournalEntryType
 from src.infrastructure.jira.issue_pagination import iter_issue_pages
-from src.infrastructure.jira.jira_client import JiraClient
+from src.infrastructure.jira.jira_client import JiraClient, require_jira
 from src.infrastructure.openproject.openproject_client import OpenProjectClient
 from src.models import ComponentResult, JiraUser, WorkPackageMappingEntry
 from src.utils.markdown_converter import MarkdownConverter
@@ -326,7 +326,7 @@ class WorkPackageContentMigration(BaseMigration):
         jql = f"{unrestricted_project_jql(project_key)} ORDER BY created ASC, key ASC"
 
         def fetch_page(offset: int, size: int) -> list[Issue]:
-            return self.jira_client.jira.search_issues(
+            return require_jira(self.jira_client.jira).search_issues(
                 jql,
                 startAt=offset,
                 maxResults=size,
@@ -700,7 +700,7 @@ class WorkPackageContentMigration(BaseMigration):
     def _bulk_process_collected_content(
         self,
         collected_items: list[dict[str, Any]],
-    ) -> dict[str, int]:
+    ) -> dict[str, Any]:
         """Process collected content using bulk operations.
 
         Args:
@@ -797,7 +797,7 @@ class WorkPackageContentMigration(BaseMigration):
                 "total_processed": 0,
             }
 
-        results = {
+        results: dict[str, Any] = {
             "total_processed": 0,
             "total_updated": 0,
             "total_skipped": 0,
@@ -836,7 +836,7 @@ class WorkPackageContentMigration(BaseMigration):
         batch_size = config.migration_config.get("batch_size", 100)
 
         for project in projects:
-            project_key = project.get("key")
+            project_key = project["key"]
             project_results = self._process_project_content(project_key, batch_size, results)
             if scope is not None:
                 level_results = self._process_level_content(project_key, batch_size, results, scope, level_map)
@@ -897,21 +897,15 @@ class WorkPackageContentMigration(BaseMigration):
             ComponentResult with migration status
 
         """
-        start_time = datetime.now(tz=UTC)
-
         # Validate prerequisites
         if not self.work_package_mapping:
             return ComponentResult(
-                status="error",
                 success=False,
                 error="Work package mapping not found. Run work_packages_skeleton first!",
-                timestamp=datetime.now(tz=UTC).isoformat(),
             )
 
         try:
             migration_results = self._migrate_content()
-            end_time = datetime.now(tz=UTC)
-            duration_seconds = (end_time - start_time).total_seconds()
 
             failures = sum(
                 migration_results.get(key, 0)
@@ -926,13 +920,9 @@ class WorkPackageContentMigration(BaseMigration):
                 )
             )
             return ComponentResult(
-                status="error" if failures else "success",
                 success=failures == 0,
                 failed=failures,
                 error=f"{failures} content reads or writes failed. Review the batch diagnostics." if failures else None,
-                timestamp=end_time.isoformat(),
-                start_time=start_time.isoformat(),
-                duration_seconds=duration_seconds,
                 data=migration_results,
                 details={
                     "total_updated": migration_results["total_updated"],
@@ -959,16 +949,10 @@ class WorkPackageContentMigration(BaseMigration):
                 ),
             )
         except Exception as e:
-            end_time = datetime.now(tz=UTC)
-            duration_seconds = (end_time - start_time).total_seconds()
             self.logger.exception("Content migration failed: %s", e)
             return ComponentResult(
-                status="error",
                 success=False,
                 error=str(e),
-                timestamp=end_time.isoformat(),
-                start_time=start_time.isoformat(),
-                duration_seconds=duration_seconds,
             )
 
     def _mapped_user_field(self, value: Any) -> Any:

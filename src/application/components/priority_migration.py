@@ -83,13 +83,13 @@ class PriorityMigration(LevelFieldsMigration):
 
     def _map(self, extracted: ComponentResult) -> ComponentResult:
         """Map Jira priority names to OP IssuePriority records, create missing."""
-        priorities: list[JiraPriority] = (extracted.data or {}).get("priorities", []) if extracted.data else []
+        priorities: list[JiraPriority] = self._data_dict(extracted).get("priorities", [])
         created = 0
         mapping: dict[str, int] = {}
 
         # Fetch existing OP priorities
         existing = self.op_client.get_issue_priorities()
-        name_to_id = {p.get("name"): int(p.get("id")) for p in existing if p and p.get("id")}
+        name_to_id = {p.get("name"): int(pid) for p in existing if p and (pid := p.get("id"))}
 
         for pr in priorities:
             name = pr.name
@@ -118,7 +118,7 @@ class PriorityMigration(LevelFieldsMigration):
 
     def _load(self, mapped: ComponentResult) -> ComponentResult:
         """Set priority on work packages using the mapping if missing or different."""
-        mapping: dict[str, int] = (mapped.data or {}).get("mapping", {}) if mapped.data else {}
+        mapping: dict[str, int] = self._data_dict(mapped).get("mapping", {})
         if not mapping:
             return ComponentResult(success=True, updated=0)
 

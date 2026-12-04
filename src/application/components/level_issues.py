@@ -19,7 +19,7 @@ import json
 import re
 from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass, field, replace
-from typing import Any
+from typing import Any, TypeGuard
 
 from src import config
 from src.application.components.level_access import Audience, staging_audience
@@ -109,7 +109,7 @@ class LevelTarget:
             "security_class": self.kind,
         }
 
-    def matches(self, entry: object) -> bool:
+    def matches(self, entry: object) -> TypeGuard[Mapping[str, Any]]:
         """A mapping entry written for this level and sub-project."""
         return (
             isinstance(entry, Mapping)

@@ -289,7 +289,7 @@ class TestAccountMigration(unittest.TestCase):
         mock_op_client = MagicMock()
 
         # Mock successful Rails execution
-        mock_op_client.execute_query.return_value = {"output": "42"}
+        mock_op_client.execute_query.return_value = "42\n"
 
         # Initialize migration with mocked clients
         migration = AccountMigration(mock_jira_client, mock_op_client)
@@ -343,7 +343,7 @@ class TestAccountMigration(unittest.TestCase):
         mock_op_client = MagicMock()
 
         # Mock successful Rails execution
-        mock_op_client.execute_query.return_value = {"output": "42"}
+        mock_op_client.execute_query.return_value = "42\n"
 
         # Initialize migration with mocked clients
         migration = AccountMigration(mock_jira_client, mock_op_client)
@@ -449,7 +449,7 @@ class TestAccountMigration(unittest.TestCase):
         mock_op_client = MagicMock()
 
         # Mock successful Rails execution
-        mock_op_client.execute_query.return_value = {"output": "42"}
+        mock_op_client.execute_query.return_value = "42\n"
 
         # Test accounts with comprehensive malicious patterns
         test_accounts = [

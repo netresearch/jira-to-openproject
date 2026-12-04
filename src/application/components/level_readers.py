@@ -86,7 +86,9 @@ def load_readers(report: dict[str, Any]) -> Readers:
     value = _read(config.migration_config.get(READERS_SETTING))
     _require(value.get("archive_sha256") == report["archive_sha256"], "The readers file belongs to another inventory")
     rows = value.get("levels")
-    _require(isinstance(rows, list) and all(isinstance(row, dict) for row in rows), "Malformed readers file")
+    if not isinstance(rows, list) or not all(isinstance(row, dict) for row in rows):
+        msg = "Malformed readers file"
+        raise LevelProjectError(msg)
     expected = {f"{row['project']}:{row['level_id']}": row for row in report["levels"]}
     archived = _archived(report)
     static: dict[str, frozenset[str]] = {}

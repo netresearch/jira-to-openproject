@@ -72,7 +72,7 @@ from src.application.components.security_level_projects_migration import LevelPr
 from src.domain import provenance_fields
 from src.infrastructure.exceptions import QueryExecutionError
 from src.infrastructure.jira.issue_pagination import iter_issue_pages
-from src.infrastructure.jira.jira_client import JiraClient
+from src.infrastructure.jira.jira_client import JiraClient, require_jira
 from src.infrastructure.openproject.openproject_client import OpenProjectClient
 from src.infrastructure.openproject.rails_console_client import RubyError
 from src.models import ComponentResult, JiraUser
@@ -405,7 +405,7 @@ class WorkPackageSkeletonMigration(BaseMigration):
         jql = f"{unrestricted_project_jql(project_key)} ORDER BY created ASC, key ASC"
 
         def fetch_page(offset: int, size: int) -> list[Issue]:
-            return self.jira_client.jira.search_issues(
+            return require_jira(self.jira_client.jira).search_issues(
                 jql,
                 startAt=offset,
                 maxResults=size,
@@ -928,7 +928,7 @@ class WorkPackageSkeletonMigration(BaseMigration):
         )
 
         for project in projects:
-            project_key = project.get("key")
+            project_key = project["key"]
             project_id = self._get_openproject_project_id(project_key)
 
             if not project_id:
@@ -986,11 +986,8 @@ class WorkPackageSkeletonMigration(BaseMigration):
             ComponentResult with migration status
 
         """
-        start_time = datetime.now(tz=UTC)
         try:
             migration_results = self._migrate_skeletons()
-            end_time = datetime.now(tz=UTC)
-            duration_seconds = (end_time - start_time).total_seconds()
 
             # Post-condition: if any work packages were created, the
             # mapping file MUST exist on disk. Without it, every
@@ -1025,14 +1022,10 @@ class WorkPackageSkeletonMigration(BaseMigration):
                     )
                     self.logger.error(msg)
                     return ComponentResult(
-                        status="error",
                         success=False,
                         error="work_package_mapping_save_failed",
                         errors=["work_package_mapping_save_failed"],
                         message=msg,
-                        timestamp=end_time.isoformat(),
-                        start_time=start_time.isoformat(),
-                        duration_seconds=duration_seconds,
                     )
                 if not self.work_package_mapping_file.exists():
                     msg = (
@@ -1044,14 +1037,10 @@ class WorkPackageSkeletonMigration(BaseMigration):
                     )
                     self.logger.error(msg)
                     return ComponentResult(
-                        status="error",
                         success=False,
                         error="missing_work_package_mapping_file",
                         errors=["missing_work_package_mapping_file"],
                         message=msg,
-                        timestamp=end_time.isoformat(),
-                        start_time=start_time.isoformat(),
-                        duration_seconds=duration_seconds,
                     )
                 # Layer 2: parse the file and count entries. The
                 # previous ``stat().st_size <= 2`` heuristic missed
@@ -1075,14 +1064,10 @@ class WorkPackageSkeletonMigration(BaseMigration):
                     )
                     self.logger.error(msg)
                     return ComponentResult(
-                        status="error",
                         success=False,
                         error="corrupt_work_package_mapping_file",
                         errors=["corrupt_work_package_mapping_file"],
                         message=msg,
-                        timestamp=end_time.isoformat(),
-                        start_time=start_time.isoformat(),
-                        duration_seconds=duration_seconds,
                     )
                 if not isinstance(on_disk, dict) or not on_disk:
                     msg = (
@@ -1095,14 +1080,10 @@ class WorkPackageSkeletonMigration(BaseMigration):
                     )
                     self.logger.error(msg)
                     return ComponentResult(
-                        status="error",
                         success=False,
                         error="empty_work_package_mapping_file",
                         errors=["empty_work_package_mapping_file"],
                         message=msg,
-                        timestamp=end_time.isoformat(),
-                        start_time=start_time.isoformat(),
-                        duration_seconds=duration_seconds,
                     )
 
             details = {
@@ -1112,28 +1093,18 @@ class WorkPackageSkeletonMigration(BaseMigration):
                 "total_adopted": migration_results.get("total_adopted", 0),
                 "mapping_file": str(self.work_package_mapping_file),
             }
-            status, level_error = self._level_verdict(migration_results, details)
+            _, level_error = self._level_verdict(migration_results, details)
             return ComponentResult(
-                status=status,
                 success=level_error is None,
                 error=level_error,
-                timestamp=end_time.isoformat(),
-                start_time=start_time.isoformat(),
-                duration_seconds=duration_seconds,
                 data=migration_results,
                 details=details,
             )
         except Exception as e:
-            end_time = datetime.now(tz=UTC)
-            duration_seconds = (end_time - start_time).total_seconds()
             self.logger.exception("Skeleton migration failed: %s", e)
             return ComponentResult(
-                status="error",
                 success=False,
                 error=str(e),
-                timestamp=end_time.isoformat(),
-                start_time=start_time.isoformat(),
-                duration_seconds=duration_seconds,
             )
 
     @staticmethod
@@ -1151,7 +1122,7 @@ class WorkPackageSkeletonMigration(BaseMigration):
                 failed_details.append(f"{jira_key}: {', '.join(errors)}")
         return mappings, failed_details
 
-    def _create_project_skeletons(self, project_key: str, project_id: int, j2o_cf_id: int) -> dict:
+    def _create_project_skeletons(self, project_key: str, project_id: int, j2o_cf_id: int | None) -> dict:
         """Create missing skeletons and persist the confirmed target IDs per batch."""
         project_results = {
             "processed": 0,

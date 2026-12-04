@@ -65,7 +65,8 @@ class TempoAccountMigration:
         self.jira_client = jira_client or JiraClient()
         self.op_client = op_client or OpenProjectClient()
         self.accounts: list[dict[str, Any]] = []
-        self.account_mapping: dict[str, Any] = {}
+        # Keyed by the Tempo account id as the API returns it (str keys after a JSON reload).
+        self.account_mapping: dict[Any, dict[str, Any]] = {}
         self.custom_field_id: int | None = None
 
         # Use the centralized config for var directories
@@ -150,7 +151,7 @@ class TempoAccountMigration:
 
         return self.op_companies
 
-    def create_account_mapping(self) -> dict[str, Any]:
+    def create_account_mapping(self) -> dict[Any, dict[str, Any]]:
         """Create a mapping between Tempo accounts and OpenProject companies.
 
         This method creates a mapping based on account names.
@@ -171,7 +172,7 @@ class TempoAccountMigration:
         # Create a lookup dictionary for OpenProject companies by name
         op_companies_by_name = {company.get("name", "").lower(): company for company in self.op_companies}
 
-        mapping = {}
+        mapping: dict[Any, dict[str, Any]] = {}
         for tempo_account in self.accounts:
             tempo_id = tempo_account.get("id")
             tempo_key = tempo_account.get("key")
@@ -248,7 +249,13 @@ class TempoAccountMigration:
             description += f"Account Lead: {lead_name}\n"
 
         # Create a valid OpenProject identifier from the account key
-        identifier = key.lower() if key else re.sub(r"[^a-zA-Z0-9]", "-", name.lower())
+        if key:
+            identifier = key.lower()
+        elif name:
+            identifier = re.sub(r"[^a-zA-Z0-9]", "-", name.lower())
+        else:
+            msg = f"Tempo account {tempo_account.get('id')} has neither a key nor a name"
+            raise OpenProjectError(msg)
         # Ensure it starts with a letter and limit to 100 chars
         if not identifier[0].isalpha():
             identifier = "a-" + identifier
@@ -303,7 +310,7 @@ class TempoAccountMigration:
             )
         return company
 
-    def migrate_accounts(self) -> dict[str, Any]:
+    def migrate_accounts(self) -> dict[Any, dict[str, Any]]:
         """Migrate Tempo accounts to OpenProject projects.
 
         Returns:

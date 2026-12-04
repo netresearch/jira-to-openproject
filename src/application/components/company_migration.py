@@ -34,7 +34,7 @@ out-of-scope and otherwise untouched.
 
 import json
 import re
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import Any, ClassVar
 
@@ -44,6 +44,7 @@ from src.infrastructure.jira.jira_client import JiraClient
 from src.infrastructure.openproject.openproject_client import OpenProjectClient
 from src.mappings.mappings import Mappings
 from src.models import ComponentResult, MigrationError
+from src.utils.change_detector import ChangeReport
 
 
 @register_entity_types("companies", "tempo_companies")
@@ -569,6 +570,9 @@ class CompanyMigration(BaseMigration):
         """
 
         existing_projects_map = self.op_client.execute_json_query(check_script) or {}
+        if not isinstance(existing_projects_map, dict):
+            msg = f"Unexpected response when checking existing company projects: {type(existing_projects_map).__name__}"
+            raise MigrationError(msg)
 
         # Filter out companies that already exist
 
@@ -1357,8 +1361,8 @@ puts $j2o_end_marker
     def should_skip_migration(
         self,
         entity_type: str,
-        cache_func: Any | None = None,
-    ) -> tuple[bool, dict[str, Any] | None]:
+        cache_func: Callable[[str], list[dict[str, Any]]] | None = None,
+    ) -> tuple[bool, ChangeReport | None]:
         """Override change detection to force migration when company mapping is incomplete.
 
         This ensures the companies component is self-healing: if companies exist in Jira

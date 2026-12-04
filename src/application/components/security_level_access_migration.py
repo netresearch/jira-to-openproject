@@ -16,7 +16,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, cast
 
 from src import config
 from src.application.components import level_issues
@@ -143,10 +143,10 @@ def plan(state: Mapping[str, Any], members: frozenset[int], shares: Mapping[int,
         if user in locked:
             grant.locked += 1
             target = grant.optional
-        target[(user, wp)] = tuple(sorted(roles, key=lambda role: role or 0))
-    if any(None in roles for roles in [*grant.expected.values(), *grant.optional.values()]):
-        msg = "OpenProject has no Reader or Work package viewer role"
-        raise LevelProjectError(msg)
+        if None in roles:
+            msg = "OpenProject has no Reader or Work package viewer role"
+            raise LevelProjectError(msg)
+        target[(user, wp)] = tuple(sorted(cast("list[int]", roles)))
     return grant
 
 

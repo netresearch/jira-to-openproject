@@ -38,7 +38,7 @@ from src.domain import provenance_fields
 from src.domain.enums import JournalEntryType
 from src.infrastructure.jira.comment_audience import issue_without_comments
 from src.infrastructure.jira.issue_pagination import iter_issue_pages
-from src.infrastructure.jira.jira_client import JiraClient
+from src.infrastructure.jira.jira_client import JiraClient, require_jira
 from src.infrastructure.jira.jira_issue_service import fetch_issue_page_with_retry
 from src.infrastructure.openproject.openproject_bulk_create_service import (
     LegacyJournalReplayError,
@@ -49,7 +49,7 @@ from src.infrastructure.persistence.mapping_repo import JsonFileMappingRepositor
 from src.models import ComponentResult, WorkPackageMappingEntry
 from src.utils.enhanced_timestamp_migrator import EnhancedTimestampMigrator
 from src.utils.enhanced_user_association_migrator import EnhancedUserAssociationMigrator
-from src.utils.markdown_converter import MarkdownConverter
+from src.utils.markdown_converter import MarkdownConverter, MentionTarget
 
 
 @register_entity_types("work_packages", "issues")
@@ -287,8 +287,8 @@ class WorkPackageMigration(BaseMigration):
         # Create user mapping for markdown converter (Jira username -> OpenProject user info)
         # self.user_mapping values are dicts with openproject_id and openproject_login
         # MarkdownConverter expects dicts with 'op_id' and 'op_login' keys for proper HTML mentions
-        user_mapping = {}
-        account_id_mapping = {}  # For Jira Cloud [~accountId:xxx] format
+        user_mapping: dict[str, MentionTarget] = {}
+        account_id_mapping: dict[str, MentionTarget] = {}  # For Jira Cloud [~accountId:xxx] format
         for username, user_dict in self.user_mapping.items():
             if not user_dict:
                 continue
@@ -829,17 +829,17 @@ class WorkPackageMigration(BaseMigration):
         max_issues = None
         test_issues = None
 
-        if os.getenv("J2O_TEST_ISSUES"):
+        if test_issues_env := os.getenv("J2O_TEST_ISSUES"):
             # Specific issue keys to test (comma-separated)
-            test_issues = [k.strip() for k in os.getenv("J2O_TEST_ISSUES").split(",")]
+            test_issues = [k.strip() for k in test_issues_env.split(",")]
             self.logger.info(f"Testing specific issues: {test_issues}")
             # Format issue keys for Jira JQL IN clause
             issue_keys_str = ",".join(json.dumps(k) for k in test_issues)
             jql = f"{unrestricted_project_jql(project_key)} AND key IN ({issue_keys_str}) ORDER BY created ASC, key ASC"
-        elif os.getenv("J2O_MAX_ISSUES"):
+        elif max_issues_env := os.getenv("J2O_MAX_ISSUES"):
             # Limit issue count
             try:
-                max_issues = int(os.getenv("J2O_MAX_ISSUES"))
+                max_issues = int(max_issues_env)
                 self.logger.info(f"Limiting to {max_issues} issues (J2O_MAX_ISSUES set)")
             except ValueError:
                 self.logger.warning("Invalid J2O_MAX_ISSUES value, ignoring")
@@ -848,7 +848,7 @@ class WorkPackageMigration(BaseMigration):
 
         # Verify project exists first
         try:
-            self.jira_client.jira.project(project_key)
+            require_jira(self.jira_client.jira).project(project_key)
         except Exception as e:
             from src.infrastructure.jira.jira_client import JiraResourceNotFoundError
 
@@ -894,9 +894,9 @@ class WorkPackageMigration(BaseMigration):
 
         # Check for test issue limiting
         max_issues = None
-        if os.getenv("J2O_MAX_ISSUES"):
+        if max_issues_env := os.getenv("J2O_MAX_ISSUES"):
             try:
-                max_issues = int(os.getenv("J2O_MAX_ISSUES"))
+                max_issues = int(max_issues_env)
                 self.logger.info(f"Limiting to {max_issues} issues (J2O_MAX_ISSUES set)")
             except ValueError:
                 self.logger.warning("Invalid J2O_MAX_ISSUES value, ignoring")
@@ -910,7 +910,7 @@ class WorkPackageMigration(BaseMigration):
         # Verify project exists first (unless J2O_TEST_ISSUES is set)
         if not os.getenv("J2O_TEST_ISSUES"):
             try:
-                self.jira_client.jira.project(project_key)
+                require_jira(self.jira_client.jira).project(project_key)
             except Exception as e:
                 from src.infrastructure.jira.jira_client import JiraResourceNotFoundError
 
@@ -1011,7 +1011,7 @@ class WorkPackageMigration(BaseMigration):
         try:
             jql = unrestricted_project_jql(project_key)
             # Request minimal payload but ensure we get metadata
-            resp: Any = self.jira_client.jira.search_issues(
+            resp: Any = require_jira(self.jira_client.jira).search_issues(
                 jql,
                 startAt=0,
                 maxResults=1,
@@ -1774,33 +1774,20 @@ class WorkPackageMigration(BaseMigration):
         return results
 
     def run(self) -> ComponentResult:  # type: ignore[override]
-        start_time = datetime.now(tz=UTC)
         try:
             migration_results = self._migrate_work_packages()
-            end_time = datetime.now(tz=UTC)
-            duration_seconds = (end_time - start_time).total_seconds()
             result = ComponentResult(
-                status="success",
                 success=True,
-                timestamp=end_time.isoformat(),
-                start_time=start_time.isoformat(),
-                duration_seconds=duration_seconds,
                 data=migration_results,
             )
             if isinstance(migration_results, dict) and "total_created" in migration_results:
                 result.success_count = migration_results["total_created"]
             return result
         except Exception as e:
-            end_time = datetime.now(tz=UTC)
-            duration_seconds = (end_time - start_time).total_seconds()
             return ComponentResult(
-                status="error",
                 success=False,
                 failed_count=1,
                 error=str(e),
-                timestamp=end_time.isoformat(),
-                start_time=start_time.isoformat(),
-                duration_seconds=duration_seconds,
             )
 
 

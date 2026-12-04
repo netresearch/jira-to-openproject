@@ -79,13 +79,13 @@ class EstimatesMigration(LevelFieldsMigration):  # noqa: D101
         return cls._parse_estimate_string_to_hours(getattr(tracking, display_field, None))
 
     def _map(self, extracted: ComponentResult) -> ComponentResult:
-        issues = (extracted.data or {}).get("issues", {})
+        issues = self._data_dict(extracted).get("issues", {})
         wp_map = self._work_package_map()
         updates = []
         for outer_key, raw in wp_map.items():
             key = self._inner_jira_key(outer_key, raw)
             fields = getattr(issues.get(key), "fields", None)
-            if not fields:
+            if key is None or not fields:
                 continue
             try:
                 entry = WorkPackageMappingEntry.from_legacy(key, raw)
@@ -101,7 +101,7 @@ class EstimatesMigration(LevelFieldsMigration):  # noqa: D101
         return ComponentResult(success=True, data={"updates": updates}, mapped_fields_count=len(updates))
 
     def _load(self, mapped: ComponentResult) -> ComponentResult:
-        updates: list[dict[str, Any]] = (mapped.data or {}).get("updates", [])
+        updates: list[dict[str, Any]] = self._data_dict(mapped).get("updates", [])
         if not updates:
             return ComponentResult(success=True, updated=0)
 

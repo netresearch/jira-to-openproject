@@ -1657,8 +1657,6 @@ class UserMigration(BaseMigration):
         except Exception as e:
             self.logger.exception("User migration failed")
             return ComponentResult(
-                component="users",
-                status="failed",
                 message=f"User migration failed: {e}",
                 data={"error": str(e)},
             )
@@ -1780,7 +1778,8 @@ class UserMigration(BaseMigration):
         if (not existing_op_user) and login_candidate:
             try:
                 ruby_expr = f"user = User.find_by(login: '{escape_ruby_single_quoted(login_candidate)}'); user && user.as_json.merge({{ 'mail' => user.mail }})"
-                existing_op_user = self.op_client.execute_json_query(ruby_expr)
+                found = self.op_client.execute_json_query(ruby_expr)
+                existing_op_user = found if isinstance(found, dict) else None
             except Exception:
                 existing_op_user = None
         return existing_op_user
@@ -1926,7 +1925,7 @@ class UserMigration(BaseMigration):
             "email": op_users_by_email,
         }
 
-    def _profile_url(self, jira_key: str, account_id: str, name_candidate: str) -> str:
+    def _profile_url(self, jira_key: str | None, account_id: str | None, name_candidate: str | None) -> str:
         """Build a profile link using the source identity that is available."""
         base_url = self._get_jira_base_url()
         external_url = ""
@@ -2003,7 +2002,7 @@ class UserMigration(BaseMigration):
         op_users_by_id: dict[int, dict[str, Any]] = {}
         for op_user in self.op_users:
             try:
-                uid = int(op_user.get("id"))
+                uid = int(op_user["id"])
             except Exception:
                 continue
             op_users_by_id[uid] = op_user

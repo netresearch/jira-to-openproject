@@ -284,7 +284,7 @@ class StatusMigration(BaseMigration):
         logger.info("Getting statuses from OpenProject...")
 
         try:
-            if self.op_client is None:
+            if self._op_client is None:
                 msg = "OpenProject client is not initialized"
                 raise MigrationError(msg)
             statuses = self.op_client.get_statuses()

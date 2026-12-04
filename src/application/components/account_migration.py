@@ -746,8 +746,10 @@ class AccountMigration(BaseMigration):
 
             result = self.op_client.execute_query(create_command, timeout=45)
 
-            if result and "output" in result and result["output"] is not None:
-                new_id = int(result["output"])
+            # execute_query returns the console text; puts prints cf.id on its last line.
+            lines = result.strip().splitlines() if result else []
+            if lines and lines[-1].strip().isdigit():
+                new_id = int(lines[-1])
                 self.logger.info(
                     "Successfully created custom field with ID: %d",
                     new_id,

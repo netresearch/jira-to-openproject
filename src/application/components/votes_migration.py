@@ -66,7 +66,7 @@ class VotesMigration(LevelFieldsMigration):  # noqa: D101
             return ComponentResult(success=False, failed=1)
 
         wp_map = self._index_by_jira_key(self._work_package_map())
-        votes_by_key: dict[str, int] = (mapped.data or {}).get("votes", {})  # type: ignore[assignment]
+        votes_by_key: dict[str, int] = self._data_dict(mapped).get("votes", {})  # type: ignore[assignment]
 
         # Collect all CF values for bulk update
         cf_values_to_set: list[dict] = []

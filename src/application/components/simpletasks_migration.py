@@ -20,6 +20,7 @@ from src.application.components.project_named_records import project_id
 from src.application.components.security_level_projects_migration import LevelProjectError
 from src.infrastructure.jira.description_tasks import UnreadableTaskMarkupError, description_tasks
 from src.infrastructure.jira.issue_pagination import iter_issue_pages
+from src.infrastructure.jira.jira_client import require_jira
 from src.infrastructure.jira.jira_issue_service import fetch_issue_page_with_retry
 from src.infrastructure.jira.sidebar_tasks import issue_task_records
 from src.infrastructure.openproject.tasklist_origins import apply_tasklists
@@ -75,7 +76,7 @@ class SimpleTasksMigration(BaseMigration):
     @cached_property
     def _server_tasklist(self) -> bool:
         """Cloud supports personal tasks. A sidebar is ordinary only for the Server/DC add-on."""
-        info = self.jira_client.jira.server_info()
+        info = require_jira(self.jira_client.jira).server_info()
         deployment = str(info.get("deploymentType", "")).casefold().replace(" ", "")
         return deployment in {"server", "datacenter"}
 
@@ -174,7 +175,11 @@ class SimpleTasksMigration(BaseMigration):
                 return None, 0  # Missing app data does not prove that a previously imported list is empty.
             if Decimal(str(count)) == 0:
                 return {**ref, "tasks": [], "markdown": ""}, 0
-        raw = self.jira_client.jira.issue(issue.key, fields=self._source_fields(), expand="renderedFields").raw
+        raw = (
+            require_jira(self.jira_client.jira)
+            .issue(issue.key, fields=self._source_fields(), expand="renderedFields")
+            .raw
+        )
         if (
             raw.get("key") != issue.key
             or str(raw["id"]) != str(issue.id)
@@ -308,7 +313,7 @@ class SimpleTasksMigration(BaseMigration):
     def _load(self, mapped: ComponentResult) -> ComponentResult:
         counts = {"updated": 0, "tasks": 0}
         store = written_values.store()
-        for project in mapped.data or []:
+        for project in self._data_rows(mapped):
             for batch in batched(project["rows"], 100, strict=False):
                 expect = store.expected((row["wp"], "description") for row in batch)
                 rows = [{**row, "expect": expect.get((row["wp"], "description"))} for row in batch]

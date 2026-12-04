@@ -71,7 +71,7 @@ class ResolutionMigration(LevelFieldsMigration):  # noqa: D101
             return ComponentResult(success=False, failed=1)
 
         wp_map = self._index_by_jira_key(self._work_package_map())
-        reso_by_key: dict[str, str] = (mapped.data or {}).get("resolution", {})  # type: ignore[assignment]
+        reso_by_key: dict[str, str] = self._data_dict(mapped).get("resolution", {})  # type: ignore[assignment]
 
         updated = 0
         failed = 0

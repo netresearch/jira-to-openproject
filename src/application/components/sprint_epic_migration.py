@@ -166,6 +166,9 @@ class SprintEpicMigration(BaseMigration):
         plan = getattr(self, "_level_sprints", {})
         if not plan:
             return []
+        if self._level is None:
+            msg = "A level plan exists only after run() resolved the level work packages"
+            raise RuntimeError(msg)
         copier = level_versions.LevelVersionCopies(
             self.op_client, self.mappings, self.jira_client.base_url, self.logger
         )
@@ -208,7 +211,7 @@ class SprintEpicMigration(BaseMigration):
         unresolved_epics: dict[str, str] = {}
         unresolved_parents: dict[str, str] = {}
         unresolved_sprints = []
-        for key, (sprints, direct_parent, epic, has_fix_version) in (extracted.data or {}).items():
+        for key, (sprints, direct_parent, epic, has_fix_version) in self._data_dict(extracted).items():
             if key not in entries:
                 continue  # reported in invalid_mappings
             entry = entries[key]
@@ -260,7 +263,7 @@ class SprintEpicMigration(BaseMigration):
         return confirmed, len(rows) - confirmed
 
     def _load(self, mapped: ComponentResult) -> ComponentResult:
-        data = mapped.data or {}
+        data = self._data_dict(mapped)
         details = dict(mapped.details)
         failed = sum(len(value) for value in mapped.details.values())
         updated = 0

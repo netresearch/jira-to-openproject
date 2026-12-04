@@ -88,7 +88,7 @@ class AffectsVersionsMigration(BaseMigration):  # noqa: D101
 
     def _map(self, extracted: ComponentResult) -> ComponentResult:
         """Retain immutable source identities and distinguish omitted fields from empty selections."""
-        data = extracted.data or {}
+        data = self._data_dict(extracted)
         batches = []
         for key, group in data["projects"].items():
             rows = []
@@ -126,7 +126,7 @@ class AffectsVersionsMigration(BaseMigration):  # noqa: D101
         return {"wp": target, "id": str(issue["id"]), "key": issue["key"], "versions": refs}
 
     def _load(self, mapped: ComponentResult) -> ComponentResult:
-        data = mapped.data or {}
+        data = self._data_dict(mapped)
         result = ComponentResult(success=True, details={"unconfirmed_issue_mappings": data["held"]})
         level_batches = self._level_batches(data.get("level", {}))
         if not data["batches"] and not level_batches:
@@ -150,6 +150,9 @@ class AffectsVersionsMigration(BaseMigration):  # noqa: D101
         """The writes of each sub-project, after its version copies exist; a failed copy refuses its issues."""
         if not groups:
             return []
+        if self._level is None:
+            msg = "A level plan exists only after run() resolved the level work packages"
+            raise RuntimeError(msg)
         copier = level_versions.LevelVersionCopies(self.op_client, self.mappings, self.jira_client.base_url, logger)
         batches = []
         for label, group in groups.items():
