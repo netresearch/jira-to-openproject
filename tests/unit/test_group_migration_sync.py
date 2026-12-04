@@ -6,10 +6,16 @@
 from __future__ import annotations
 
 from types import SimpleNamespace
+from typing import TYPE_CHECKING, cast
 
 import pytest
 
 from src.application.components.group_migration import GroupMigration
+
+if TYPE_CHECKING:
+    from src.display import ExtendedLogger
+    from src.infrastructure.jira.jira_client import JiraClient
+    from src.infrastructure.openproject.openproject_client import OpenProjectClient
 
 pytestmark = pytest.mark.unit
 
@@ -30,16 +36,18 @@ class DummyMappings:
 
 def _migration(mappings: DummyMappings, monkeypatch) -> GroupMigration:
     migration = GroupMigration.__new__(GroupMigration)
-    migration.logger = SimpleNamespace(
-        debug=lambda *args, **kwargs: None,
-        info=lambda *args, **kwargs: None,
-        warning=lambda *args, **kwargs: None,
-        error=lambda *args, **kwargs: None,
+    migration.logger = cast(
+        "ExtendedLogger",
+        SimpleNamespace(
+            debug=lambda *args, **kwargs: None,
+            info=lambda *args, **kwargs: None,
+            warning=lambda *args, **kwargs: None,
+            error=lambda *args, **kwargs: None,
+        ),
     )
-    migration.jira_client = SimpleNamespace()
-    migration.op_client = SimpleNamespace()
+    migration.jira_client = cast("JiraClient", SimpleNamespace())
+    migration.op_client = cast("OpenProjectClient", SimpleNamespace())
     migration.group_mapping = {}
-    migration.data_dir = None
 
     monkeypatch.setattr("src.application.components.group_migration.config.mappings", mappings)
     monkeypatch.setattr("src.application.components.group_migration.config.get_mappings", lambda: mappings)
@@ -90,7 +98,7 @@ def test_synchronize_memberships(monkeypatch):
     )
     migration = _migration(mappings, monkeypatch)
 
-    migration.op_client.sync_group_memberships = lambda payload: {"updated": len(payload), "errors": 0}
+    migration.op_client.sync_group_memberships = lambda assignments: {"updated": len(assignments), "errors": 0}
 
     result = migration._synchronize_memberships(
         {"developers": {"user1"}},

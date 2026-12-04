@@ -11,10 +11,16 @@ returns success=False.
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING, cast
+
 import pytest
 
 from src.application.components.reporting_migration import ReportingMigration
 from src.models import ComponentResult
+
+if TYPE_CHECKING:
+    from src.infrastructure.jira.jira_client import JiraClient
+    from src.infrastructure.openproject.openproject_client import OpenProjectClient
 
 
 class DummyJira:
@@ -24,7 +30,7 @@ class DummyJira:
         dashboards: list[dict] | None = None,
         boom_filters: bool = False,
     ) -> None:
-        self.base_url = self
+        self.base_url: object = self
         self._filters = filters or []
         self._dashboards = dashboards or []
         self._boom_filters = boom_filters
@@ -72,6 +78,11 @@ class DummyOp:
         return {"success": True, "id": 800 + len(self.wikis)}
 
 
+def _migration(jira: DummyJira, op: DummyOp) -> ReportingMigration:
+    """Build the migration around the Jira and OpenProject test doubles."""
+    return ReportingMigration(jira_client=cast("JiraClient", jira), op_client=cast("OpenProjectClient", op))
+
+
 @pytest.fixture
 def _mock_mappings(monkeypatch: pytest.MonkeyPatch):
     import src.config as cfg
@@ -107,10 +118,7 @@ def test_reporting_migration_end_to_end_creates_query_and_wiki(_mock_mappings: N
         },
     ]
     op = DummyOp()
-    mig = ReportingMigration(
-        jira_client=DummyJira(filters=filters, dashboards=dashboards),
-        op_client=op,
-    )  # type: ignore[arg-type]
+    mig = _migration(DummyJira(filters=filters, dashboards=dashboards), op)
 
     extracted = mig._extract()
     mapped = mig._map(extracted)
@@ -143,20 +151,18 @@ def test_reporting_migration_dashboard_without_share_uses_reporting_project(
     # ensure_reporting_project() fallback (555) and break the assertion.
     import src.config as cfg
 
-    monkeypatch.setitem(cfg.openproject_config, "reporting_wiki_project", "")
-    monkeypatch.setitem(cfg.openproject_config, "reporting_wiki_project_name", "")
+    monkeypatch.setitem(cfg.openproject_config, "reporting_wiki_project", "")  # ty: ignore[invalid-argument-type]  # ty rejects a TypedDict as setitem's Mapping
+    monkeypatch.setitem(cfg.openproject_config, "reporting_wiki_project_name", "")  # ty: ignore[invalid-argument-type]  # ty rejects a TypedDict as setitem's Mapping
 
     dashboards = [{"id": 30, "name": "Lonely", "sharePermissions": []}]
     op = DummyOp()
-    mig = ReportingMigration(
-        jira_client=DummyJira(dashboards=dashboards),
-        op_client=op,
-    )  # type: ignore[arg-type]
+    mig = _migration(DummyJira(dashboards=dashboards), op)
 
     extracted = mig._extract()
     mapped = mig._map(extracted)
 
     assert mapped.success is True
+    assert isinstance(mapped.data, dict)
     # Reporting project ensured at least once.
     assert len(op.reporting_calls) == 1
     # Wiki payload built using fallback reporting project id (555).
@@ -169,7 +175,7 @@ def test_reporting_migration_map_returns_failure_when_extract_failed(
 ) -> None:
     """A failed extract result short-circuits the map phase."""
     op = DummyOp()
-    mig = ReportingMigration(jira_client=DummyJira(), op_client=op)  # type: ignore[arg-type]
+    mig = _migration(DummyJira(), op)
 
     failed = ComponentResult(success=False, message="upstream went away")
     mapped = mig._map(failed)
@@ -183,10 +189,7 @@ def test_reporting_migration_load_counts_op_failures(_mock_mappings: None) -> No
     filters = [{"id": 1, "name": "x", "jql": "project=PROJ"}]
     dashboards = [{"id": 2, "name": "d", "sharePermissions": [{"project": {"key": "PROJ"}}]}]
     op = DummyOp(fail_query=True)
-    mig = ReportingMigration(
-        jira_client=DummyJira(filters=filters, dashboards=dashboards),
-        op_client=op,
-    )  # type: ignore[arg-type]
+    mig = _migration(DummyJira(filters=filters, dashboards=dashboards), op)
 
     extracted = mig._extract()
     mapped = mig._map(extracted)
@@ -204,7 +207,7 @@ def test_restricted_catalog_metadata_never_reaches_openproject(_mock_mappings):
         filters=[{"id": 21, "name": "Restricted filter", "private": True}],
         dashboards=[{"id": 42, "name": "Restricted dashboard", "private": True}],
     )
-    result = ReportingMigration(jira_client=jira, op_client=op).run()
+    result = _migration(jira, op).run()
     assert result.details["skipped_filters"] == [21]
     assert result.details["held_dashboard_ids"] == [42]
     assert op.queries == []
@@ -215,7 +218,7 @@ def test_restricted_catalog_metadata_never_reaches_openproject(_mock_mappings):
 def test_complex_public_jql_is_preserved_without_creating_an_unfiltered_query(_mock_mappings):
     op = DummyOp()
     source = DummyJira(filters=[{"id": 28, "jql": "project = PROJ AND status = Done"}])
-    result = ReportingMigration(jira_client=source, op_client=op).run()
+    result = _migration(source, op).run()
     assert result.success
     assert op.queries == []
     assert "project = PROJ AND status = Done" in op.wikis[0]["content"]
@@ -295,7 +298,7 @@ def test_anonymous_400_holds_the_filter_back_and_the_component_continues(monkeyp
     jira = DummyJira(filters=[{"id": 19520, "name": "Team only"}, {"id": 28, "name": "Public"}])
     jira.base_url = "https://jira.example.invalid"
     op = DummyOp()
-    result = ReportingMigration(jira_client=jira, op_client=op).run()
+    result = _migration(jira, op).run()
     assert result.success
     assert result.details["skipped_filters"] == [19520]
     assert [page["title"] for page in op.wikis] == ["Jira Filter 28"]

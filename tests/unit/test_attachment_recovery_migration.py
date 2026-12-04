@@ -21,9 +21,13 @@ Pinned behaviours:
 from __future__ import annotations
 
 from types import SimpleNamespace
-from typing import Any
+from typing import TYPE_CHECKING, Any, cast
 
 import pytest
+
+if TYPE_CHECKING:
+    from src.display import ExtendedLogger
+    from src.mappings.mappings import Mappings
 
 
 def _make_migration(
@@ -42,14 +46,17 @@ def _make_migration(
     instance = AttachmentRecoveryMigration.__new__(AttachmentRecoveryMigration)
     instance.jira_client = jira_client
     instance.op_client = op_client
-    instance.logger = SimpleNamespace(
-        info=lambda *a, **kw: None,
-        warning=lambda *a, **kw: None,
-        debug=lambda *a, **kw: None,
-        error=lambda *a, **kw: None,
-        exception=lambda *a, **kw: None,
-        success=lambda *a, **kw: None,
-        notice=lambda *a, **kw: None,
+    instance.logger = cast(
+        "ExtendedLogger",
+        SimpleNamespace(
+            info=lambda *a, **kw: None,
+            warning=lambda *a, **kw: None,
+            debug=lambda *a, **kw: None,
+            error=lambda *a, **kw: None,
+            exception=lambda *a, **kw: None,
+            success=lambda *a, **kw: None,
+            notice=lambda *a, **kw: None,
+        ),
     )
     # ``data_dir`` is needed by ``_merge_attachment_mapping``. Default
     # to ``Path("/tmp")`` so tests that don't exercise persistence
@@ -63,7 +70,7 @@ def _make_migration(
         def get_mapping(self, name: str) -> dict[str, Any]:
             return self._m.get(name, {})
 
-    instance.mappings = FakeMappings(wp_map or {})
+    instance.mappings = cast("Mappings", FakeMappings(wp_map or {}))
     return instance
 
 

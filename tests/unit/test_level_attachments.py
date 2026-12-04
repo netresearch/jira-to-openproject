@@ -7,6 +7,7 @@ import json
 import re
 from contextlib import contextmanager
 from types import SimpleNamespace
+from typing import TYPE_CHECKING, cast
 from unittest.mock import Mock
 
 import pytest
@@ -16,6 +17,11 @@ from src.application.components.attachment_recovery_migration import AttachmentR
 from src.application.components.attachments_migration import AttachmentsMigration
 from tests.unit.test_level_work_packages import issue, level_issues
 from tests.unit.test_level_work_packages import setup as level_work_package_setup  # noqa: F401  (fixture)
+
+if TYPE_CHECKING:
+    from src.application.components.base_migration import BaseMigration
+    from src.infrastructure.jira.jira_client import JiraClient
+    from src.infrastructure.openproject.openproject_client import OpenProjectClient
 
 
 @pytest.fixture
@@ -140,7 +146,9 @@ class FakeOpenProject:
             match = re.search(r"Setting\.attachment_max_size = (\d+)", script)
             return {"status": "success", "data": {"value": int(match[1]) if match else 5120}}
         if "Attachment.where(container_type" in script:
-            ids = json.loads(re.search(r"ids = (\[[^\]]*\])", script)[1])
+            inventory = re.search(r"ids = (\[[^\]]*\])", script)
+            assert inventory is not None
+            ids = json.loads(inventory[1])
             self.inventories.append(ids)
             names = {op["work_package_id"]: [op["filename"]] for op in self.attached}
             return {"status": "success", "data": {str(wp): names[wp] for wp in ids if wp in names}}
@@ -153,6 +161,11 @@ class FakeOpenProject:
             for i, op in enumerate(data)
         ]
         return {"status": "success", "data": {"results": rows, "errors": []}}
+
+
+def _build[M: BaseMigration](component: type[M], jira: FakeJira, op: FakeOpenProject) -> M:
+    """Build a component around the Jira and OpenProject test doubles."""
+    return component(jira_client=cast("JiraClient", jira), op_client=cast("OpenProjectClient", op))
 
 
 def prepare(setup, *, level_map=None, wp_map=None, **kwargs):
@@ -168,7 +181,7 @@ def prepare(setup, *, level_map=None, wp_map=None, **kwargs):
 def attachments(setup, *, live=None, moved=(), **kwargs):
     mappings, data = prepare(setup, **kwargs)
     jira, op = FakeJira(moved), FakeOpenProject(live)
-    result = AttachmentsMigration(jira_client=jira, op_client=op).run()
+    result = _build(AttachmentsMigration, jira, op).run()
     return SimpleNamespace(result=result, jira=jira, op=op, mappings=mappings, data=data)
 
 
@@ -298,7 +311,7 @@ def test_an_archived_issue_in_the_ordinary_mapping_is_not_downloaded(setup):
 def test_switch_on_without_reports_stops_before_any_write(setup, component):
     prepare(setup, reports=False)
     jira, op = FakeJira(), FakeOpenProject()
-    result = component(jira_client=jira, op_client=op).run()
+    result = _build(component, jira, op).run()
     assert not result.success
     assert not op.attached
     assert not op.provenance
@@ -310,7 +323,7 @@ def test_switch_on_without_reports_stops_before_any_write(setup, component):
 def test_a_second_run_on_the_same_instance_resolves_the_level_again(setup):
     prepare(setup)
     jira, op = FakeJira(), FakeOpenProject()
-    migration = AttachmentsMigration(jira_client=jira, op_client=op)
+    migration = _build(AttachmentsMigration, jira, op)
     first, second = migration.run(), migration.run()
     assert first.success, first
     assert second.success, second
@@ -323,7 +336,7 @@ def test_repeated_runs_refuse_an_issue_in_both_mappings_each_time(setup):
 
     prepare(setup, wp_map={**ORDINARY, "10": {"jira_key": "APP-10", "openproject_id": 510, "project_key": "APP"}})
     jira, op = FakeJira(), FakeOpenProject()
-    migration = AttachmentsMigration(jira_client=jira, op_client=op)
+    migration = _build(AttachmentsMigration, jira, op)
     first, second = migration.run(), migration.run()
     assert [result.details["security_level"]["refused"] for result in (first, second)] == [1, 1]
     assert not first.success
@@ -351,7 +364,7 @@ def provenance(setup, *, live=None, **kwargs):
     mappings, _ = prepare(setup, **kwargs)
     mappings.data["user"] = {"alice": {"openproject_id": 301}}
     jira, op = FakeJira(), FakeOpenProject(live)
-    result = AttachmentProvenanceMigration(jira_client=jira, op_client=op).run()
+    result = _build(AttachmentProvenanceMigration, jira, op).run()
     return SimpleNamespace(result=result, jira=jira, op=op, mappings=mappings)
 
 
@@ -399,7 +412,7 @@ def test_provenance_skips_an_ordinary_entry_of_an_archived_issue(setup):
 def recovery(setup, **kwargs):
     mappings, _ = prepare(setup, **kwargs)
     jira, op = FakeJira(), FakeOpenProject()
-    result = AttachmentRecoveryMigration(jira_client=jira, op_client=op).run()
+    result = _build(AttachmentRecoveryMigration, jira, op).run()
     return SimpleNamespace(result=result, jira=jira, op=op, mappings=mappings)
 
 
@@ -417,7 +430,7 @@ def test_recovery_with_an_unreadable_sub_project_fails_and_downloads_nothing_of_
     jira, op = FakeJira(), FakeOpenProject(live={"field": True})
     # OpenProject already holds the ordinary attachment, so nothing ordinary is missing.
     op.attached.append({"jira_key": "APP-1", "work_package_id": 500, "filename": "file-1.txt"})
-    result = AttachmentRecoveryMigration(jira_client=jira, op_client=op).run()
+    result = _build(AttachmentRecoveryMigration, jira, op).run()
     assert not result.success
     assert result.details["security_level"] == {"work_packages": 0, "refused": 2}
     assert not jira.downloads
@@ -427,7 +440,7 @@ def test_recovery_with_an_unreadable_sub_project_fails_and_downloads_nothing_of_
 def test_recovery_refuses_an_issue_whose_level_changed_after_the_selection(setup):
     prepare(setup)
     jira, op = FakeJira(moved={10}), FakeOpenProject()
-    result = AttachmentRecoveryMigration(jira_client=jira, op_client=op).run()
+    result = _build(AttachmentRecoveryMigration, jira, op).run()
     assert not result.success
     assert targets(op) == {("APP-1", 500), ("APP-11", 901)}
     assert url(10) not in jira.downloads

@@ -95,8 +95,8 @@ class FakeClock:
         self.now += max(seconds, 0.01)
 
     @staticmethod
-    def strftime(fmt: str, *args: object) -> str:
-        return real_time.strftime(fmt, *args)  # type: ignore[arg-type]
+    def strftime(fmt: str, *args: real_time.struct_time) -> str:
+        return real_time.strftime(fmt, *args)
 
 
 class FakePane:

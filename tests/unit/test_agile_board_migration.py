@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 from types import SimpleNamespace
+from typing import TYPE_CHECKING, cast
 from unittest.mock import Mock
 
 import pytest
@@ -20,6 +21,15 @@ from src.utils.change_detector import ChangeDetector
 from tests.unit.test_level_attachments import LEVEL_MAP, LEVEL_REFUSALS, LIVE
 from tests.unit.test_level_work_packages import level_issues
 from tests.unit.test_level_work_packages import setup as level_work_package_setup  # noqa: F401  (fixture)
+
+if TYPE_CHECKING:
+    from src.infrastructure.jira.jira_client import JiraClient
+    from src.infrastructure.openproject.openproject_client import OpenProjectClient
+
+
+def _migration(jira: object, op: object) -> AgileBoardMigration:
+    """Build the migration with test doubles standing in for the real clients."""
+    return AgileBoardMigration(jira_client=cast("JiraClient", jira), op_client=cast("OpenProjectClient", op))
 
 
 class DummyJira:
@@ -115,10 +125,7 @@ def test_agile_board_migration_end_to_end_creates_query_and_version(
         ],
     }
     op = DummyOp()
-    mig = AgileBoardMigration(
-        jira_client=DummyJira(boards=boards, sprints_by_board=sprints, configurations_by_board=configs),
-        op_client=op,
-    )  # type: ignore[arg-type]
+    mig = _migration(DummyJira(boards=boards, sprints_by_board=sprints, configurations_by_board=configs), op)
 
     extracted = mig._extract()
     mapped = mig._map(extracted)
@@ -145,10 +152,7 @@ def test_agile_board_migration_skips_unmapped_project_boards_and_sprints(
     ]
     sprints = {2: [{"id": 99, "name": "Orphan Sprint", "state": "active"}]}
     op = DummyOp()
-    mig = AgileBoardMigration(
-        jira_client=DummyJira(boards=boards, sprints_by_board=sprints),
-        op_client=op,
-    )  # type: ignore[arg-type]
+    mig = _migration(DummyJira(boards=boards, sprints_by_board=sprints), op)
 
     extracted = mig._extract()
     mapped = mig._map(extracted)
@@ -167,10 +171,7 @@ def test_agile_board_migration_closed_sprint_maps_to_closed_version(
     boards = [{"id": 1, "name": "B", "type": "scrum", "location": {"projectKey": "PROJ"}}]
     sprints = {1: [{"id": 50, "name": "Done Sprint", "state": "CLOSED"}]}
     op = DummyOp()
-    mig = AgileBoardMigration(
-        jira_client=DummyJira(boards=boards, sprints_by_board=sprints),
-        op_client=op,
-    )  # type: ignore[arg-type]
+    mig = _migration(DummyJira(boards=boards, sprints_by_board=sprints), op)
 
     extracted = mig._extract()
     mapped = mig._map(extracted)
@@ -190,7 +191,7 @@ def test_agile_board_migration_handles_jira_failure_gracefully(
             raise RuntimeError("jira down")
 
     op = DummyOp()
-    mig = AgileBoardMigration(jira_client=BoomJira(), op_client=op)  # type: ignore[arg-type]
+    mig = _migration(BoomJira(), op)
 
     extracted = mig._extract()
 
@@ -202,7 +203,7 @@ def test_server_board_without_location_uses_projects_endpoint(_mock_mappings, mo
     jira = DummyJira(boards=[{"id": 1, "name": "Server Board", "type": "scrum"}])
     monkeypatch.setattr(jira, "get_board_projects", lambda board: [{"key": "PROJ"}], raising=False)
     op = DummyOp()
-    mig = AgileBoardMigration(jira_client=jira, op_client=op)
+    mig = _migration(jira, op)
     mig.change_detector = ChangeDetector(tmp_path)
     result = mig.run_with_change_detection("agile_boards")
     assert result.success
@@ -214,7 +215,7 @@ def test_ambiguous_board_projects_are_reported(_mock_mappings, monkeypatch):
     jira = DummyJira(boards=[{"id": 1, "name": "Shared Board", "type": "scrum"}])
     monkeypatch.setattr(jira, "get_board_projects", lambda board: [{"key": "A"}, {"key": "B"}], raising=False)
     op = DummyOp()
-    result = AgileBoardMigration(jira_client=jira, op_client=op).run()
+    result = _migration(jira, op).run()
     assert not result.success
     assert result.details["unresolved_projects"][0]["board_id"] == 1
     assert result.details["unresolved_projects"][0]["candidate_projects"] == ["A", "B"]
@@ -232,7 +233,7 @@ def test_next_run_sees_sprint_edit_during_load(_mock_mappings, monkeypatch, tmp_
         return {"success": True, "id": 42}
 
     monkeypatch.setattr(op, "ensure_project_version", write_version)
-    mig = AgileBoardMigration(jira_client=jira, op_client=op)
+    mig = _migration(jira, op)
     mig.change_detector = ChangeDetector(tmp_path)
     for _ in range(3):
         assert mig.run_with_change_detection("agile_boards").success
@@ -243,8 +244,9 @@ def test_filtered_board_does_not_claim_the_origin_boards_sprint(_mock_mappings):
     boards = [{"id": n, "name": f"Board {n}", "type": "scrum", "location": {"projectKey": "PROJ"}} for n in (10, 20)]
     sprint = {"id": 8, "name": "Sprint, eight", "originBoardId": "20", "state": "closed"}
     op = DummyOp()
-    mig = AgileBoardMigration(DummyJira(boards=boards, sprints_by_board={10: [sprint], 20: [sprint]}), op)
+    mig = _migration(DummyJira(boards=boards, sprints_by_board={10: [sprint], 20: [sprint]}), op)
     extracted = mig._extract()
+    assert isinstance(extracted.data, dict)
     assert [(row["id"], row["board_id"]) for row in extracted.data["sprints"]] == [(8, 20)]
     assert mig._load(mig._map(extracted)).success
     assert len(op.created_versions) == 1
@@ -259,14 +261,14 @@ def test_shared_board_is_split_into_exact_mapped_project_snapshots(_mock_mapping
     monkeypatch.setattr(jira, "get_board_projects", lambda _: [{"key": key} for key in ("A", "B", "C")], raising=False)
     monkeypatch.setattr(jira, "get_board_issue_keys", lambda _, project: {"A": ["A-1"], "B": []}[project])
     op = DummyOp()
-    assert AgileBoardMigration(jira, op).run().success
+    assert _migration(jira, op).run().success
     assert [(p["project_id"], p["options"]["board_work_package_ids"]) for p in op.created_queries] == [
         (11, [25]),
         (12, []),
     ]
     monkeypatch.setattr(jira, "get_board_issue_keys", lambda _, project: ["A-999"])
     monkeypatch.setattr("src.application.components.agile_board_migration.fetch_issue_page_with_retry", _no_issues)
-    assert not AgileBoardMigration(jira, op).run().success
+    assert not _migration(jira, op).run().success
     assert len(op.created_queries) == 2
 
 
@@ -294,12 +296,12 @@ def test_board_omits_issues_withheld_for_their_security_level(_mock_mappings, mo
     monkeypatch.setattr("src.application.components.agile_board_migration.fetch_issue_page_with_retry", search)
     op = DummyOp()
     # A-3 is neither mapped nor reported with a security level, so the board stays unverified.
-    assert not AgileBoardMigration(jira, op).run().success
+    assert not _migration(jira, op).run().success
     assert queries[0] == 'project = "A" AND key in ("A-2", "A-3") AND level IS NOT EMPTY ORDER BY id'
 
     monkeypatch.setattr(jira, "get_board_issue_keys", lambda _, project: ["A-1", "A-2"])
     op = DummyOp()
-    assert AgileBoardMigration(jira, op).run().success
+    assert _migration(jira, op).run().success
     assert [p["options"]["board_work_package_ids"] for p in op.created_queries] == [[25]]
 
 
@@ -311,7 +313,9 @@ def test_board_pagination_requires_all_issue_keys_in_the_requested_project():
     from src.infrastructure.jira.jira_client import JiraApiError
 
     session = Mock()
-    service = JiraAgileService(SimpleNamespace(base_url="https://jira.invalid", jira=SimpleNamespace(_session=session)))
+    service = JiraAgileService(
+        cast("JiraClient", SimpleNamespace(base_url="https://jira.invalid", jira=SimpleNamespace(_session=session)))
+    )
 
     def page(offset, key):
         return {"startAt": offset, "total": 2, "issues": [{"key": key, "fields": {"project": {"key": "A"}}}]}
@@ -337,7 +341,7 @@ def test_project_filter_can_select_a_shared_board_with_a_different_home(_mock_ma
     monkeypatch.setattr(jira, "get_boards_for_project", lambda key: [board] if key == "PROJ" else [], raising=False)
     monkeypatch.setattr(jira, "get_board_projects", lambda _: [{"key": "PROJ"}, {"key": "OTHER"}])
     op = DummyOp()
-    assert AgileBoardMigration(jira, op).run().success
+    assert _migration(jira, op).run().success
     assert [q["project_id"] for q in op.created_queries] == [11]
     assert not op.created_versions
 
@@ -352,7 +356,7 @@ def test_cli_project_filter_limits_the_boards(_mock_mappings, monkeypatch):
     monkeypatch.setattr(jira, "get_boards_for_project", lambda key: [board] if key == "PROJ" else [], raising=False)
     monkeypatch.setattr(jira, "get_board_projects", lambda _: [{"key": "PROJ"}, {"key": "OTHER"}])
     op = DummyOp()
-    assert AgileBoardMigration(jira, op).run().success
+    assert _migration(jira, op).run().success
     assert [q["project_id"] for q in op.created_queries] == [11]
 
 
@@ -427,7 +431,7 @@ def level_board(
 
     monkeypatch.setattr("src.application.components.agile_board_migration.fetch_issue_page_with_retry", search)
     jira, op = LevelJira(level_rows), LevelOp(live)
-    migration = AgileBoardMigration(jira, op)
+    migration = _migration(jira, op)
     run = migration.run
     if detect:
         migration.change_detector = ChangeDetector(detect)
@@ -518,8 +522,8 @@ def test_level_ordinary_entries_of_unselected_projects_are_not_refused(level_set
     level_setup(ordinary=ordinary)
     monkeypatch.setattr("src.config.selected_jira_projects", lambda: ["OTHER"])
     jira, op = LevelJira(), LevelOp()
-    jira.get_boards_for_project = Mock(return_value=[])
-    result = AgileBoardMigration(jira, op).run()
+    monkeypatch.setattr(jira, "get_boards_for_project", Mock(return_value=[]), raising=False)
+    result = _migration(jira, op).run()
     assert result.success, result
     assert jira.searches == []
     assert result.details["security_level"] == {"work_packages": 0, "refused": 0}
@@ -530,7 +534,7 @@ def test_level_refusals_are_reported_when_the_board_read_fails(level_setup, monk
     level_setup(ordinary=ordinary)
     jira, op = LevelJira(), LevelOp()
     jira.get_boards = Mock(side_effect=RuntimeError("jira down"))
-    result = AgileBoardMigration(jira, op).run()
+    result = _migration(jira, op).run()
     assert not result.success
     assert op.created_queries == []
     assert result.details["security_level"] == {"work_packages": 1, "refused": 1}
@@ -540,7 +544,7 @@ def test_level_switch_on_without_reports_stops_before_any_board_read(level_setup
     level_setup(reports=False)
     jira, op = LevelJira(), LevelOp()
     jira.get_boards = Mock(side_effect=AssertionError("board read"))
-    result = AgileBoardMigration(jira, op).run()
+    result = _migration(jira, op).run()
     assert not result.success
     assert result.errors == ["security_level"]
     assert op.created_queries == []

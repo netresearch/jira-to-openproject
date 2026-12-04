@@ -278,10 +278,6 @@ class TestYoloIntegrationScenarios:
             op_client=mock_op_client,
         )
 
-        # Mock config
-        migrator.config = Mock()
-        migrator.config.get_path.return_value = Path("/tmp/test")
-
         return migrator
 
     @patch("src.utils.enhanced_user_association_migrator.config")

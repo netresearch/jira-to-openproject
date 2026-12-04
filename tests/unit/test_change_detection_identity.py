@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 from types import SimpleNamespace
+from typing import TYPE_CHECKING, Any, cast
 
 import pytest
 
@@ -14,6 +15,11 @@ from src.application.components.reporting_migration import ReportingMigration
 from src.application.components.workflow_migration import WorkflowMigration
 from src.utils.change_aware_runner import ChangeAwareRunner
 from src.utils.change_detector import ChangeDetector
+
+if TYPE_CHECKING:
+    from src.application.components.base_migration import BaseMigration
+    from src.infrastructure.jira.jira_client import JiraClient
+    from src.infrastructure.openproject.openproject_client import OpenProjectClient
 
 
 class _Mappings:
@@ -42,7 +48,7 @@ def mappings(monkeypatch: pytest.MonkeyPatch) -> _Mappings:
 
 class _Jira:
     def __init__(self) -> None:
-        self.roles = {
+        self.roles: dict[str, list[dict[str, Any]]] = {
             "PROJ": [{"name": "Developers", "actors": [{"type": "atlassian-group-role-actor", "name": "devs"}]}],
             "OTHER": [{"name": "Developers", "actors": []}],
         }
@@ -71,7 +77,7 @@ class _Op:
 
 def test_admin_schemes_run_cold_skip_unchanged_and_rerun_on_role_change(mappings, tmp_path) -> None:
     jira, op = _Jira(), _Op()
-    migration = AdminSchemeMigration(jira_client=jira, op_client=op)  # type: ignore[arg-type]
+    migration = AdminSchemeMigration(jira_client=cast("JiraClient", jira), op_client=cast("OpenProjectClient", op))
     migration.change_detector = ChangeDetector(tmp_path)
 
     first = migration.run_with_change_detection("admin_schemes")
@@ -98,11 +104,13 @@ def test_entities_without_identifier_never_report_no_changes(tmp_path) -> None:
         _get_current_entities_for_type=lambda _name: [{"anonymous": True}],
         run=lambda: calls.append(1) or SimpleNamespace(success=False),
     )
-    migration.should_skip_migration = lambda name, cache: ChangeAwareRunner(migration).should_skip(name, cache)
+    runner_target = cast("BaseMigration", migration)
+    migration.should_skip_migration = lambda name, cache: ChangeAwareRunner(runner_target).should_skip(name, cache)
 
-    skip, report = ChangeAwareRunner(migration).should_skip("anything")
+    skip, report = ChangeAwareRunner(runner_target).should_skip("anything")
 
     assert skip is False
+    assert report is not None
     assert report["summary"]["current_entity_count"] == 0
 
 
@@ -125,7 +133,7 @@ def test_entities_without_identifier_never_report_no_changes(tmp_path) -> None:
 )
 def test_aggregate_inventories_are_identifiable(mappings, tmp_path, case) -> None:
     component, entity_type, jira, op = case
-    migration = component(jira_client=jira, op_client=op)  # type: ignore[arg-type]
+    migration = component(jira_client=jira, op_client=op)
     entities = migration._get_current_entities_for_type(entity_type)
 
     report = ChangeDetector(tmp_path).detect_changes(entities, entity_type)

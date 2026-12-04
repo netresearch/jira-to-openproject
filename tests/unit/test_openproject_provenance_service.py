@@ -19,6 +19,7 @@ lines whenever ``cf_op_id`` was set.
 from __future__ import annotations
 
 import re
+from typing import cast
 from unittest.mock import MagicMock
 
 import pytest
@@ -33,6 +34,11 @@ def service() -> OpenProjectProvenanceService:
     client.logger = MagicMock()
     client.execute_json_query = MagicMock(return_value={"success": True, "id": 1, "subject": "x", "created": True})
     return OpenProjectProvenanceService(client)
+
+
+def _json_query(service: OpenProjectProvenanceService) -> MagicMock:
+    """The MagicMock the fixture installed as ``execute_json_query``."""
+    return cast("MagicMock", service._client.execute_json_query)
 
 
 class TestEntityTypeLabel:
@@ -101,7 +107,7 @@ class TestRecordEntityRubyScript:
         )
         # The mocked execute_json_query was called with the full Ruby script
         # as the first positional argument.
-        call_args = service._client.execute_json_query.call_args
+        call_args = _json_query(service).call_args
         script: str = call_args[0][0]
         # The bug truncated the script after cf_values assignment.
         # All of these MUST be present in a non-truncated script:
@@ -126,7 +132,7 @@ class TestRecordEntityRubyScript:
             jira_key="PROJ-1",
             op_entity_id=42,
         )
-        script: str = service._client.execute_json_query.call_args[0][0]
+        script: str = _json_query(service).call_args[0][0]
         assert re.search(r"cf_values\[100\] = 42 if 100", script), "OP-ID assignment missing"
         assert re.search(r"cf_values\[200\] = 'project' if 200", script), "entity-type assignment missing"
 
@@ -150,7 +156,7 @@ class TestRecordEntityRubyScript:
             jira_key="PROJ-1",
             op_entity_id=42,
         )
-        script: str = service._client.execute_json_query.call_args[0][0]
+        script: str = _json_query(service).call_args[0][0]
         assert re.search(r"cf_values\[100\] = 42 if 100", script)
         assert "J2O Entity Type" not in script
         # And critically: wp.save! still ships even though only one CF is set.

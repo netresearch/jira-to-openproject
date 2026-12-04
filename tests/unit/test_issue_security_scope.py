@@ -45,8 +45,9 @@ def test_skeleton_creation_requires_positive_scope_before_payload(monkeypatch):
     migration.logger = Mock()
     migration.work_package_mapping = {}
     migration.jira_client = Mock()
-    migration.op_client = Mock()
-    migration.op_client.execute_query_to_json_file.return_value = []
+    op_client = Mock()
+    op_client.execute_query_to_json_file.return_value = []
+    migration.op_client = op_client
     safe, restricted = issue(1), issue(2, security={"id": "7"})
     # A contradictory result from Jira must also be rejected before target writes.
     migration.jira_client.jira.search_issues.side_effect = [[safe, restricted], []]

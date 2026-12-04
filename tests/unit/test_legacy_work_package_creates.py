@@ -22,8 +22,9 @@ def migration(tmp_path, monkeypatch):
     app.logger = Mock()
     app.jira_client = Mock()
     app.jira_client.jira.search_issues.return_value = []
-    app.op_client = Mock()
-    app.op_client.get_project_wp_cf_snapshot.return_value = []
+    op_client = Mock()
+    op_client.get_project_wp_cf_snapshot.return_value = []
+    app.op_client = op_client
     app.project_mapping = {"P": {"jira_key": "ORIGIN", "openproject_id": 7}}
     app.work_package_mapping = {}
     app.prepare_work_package = Mock(side_effect=lambda issue, project_id: {"subject": issue.key})

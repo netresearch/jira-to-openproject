@@ -175,11 +175,11 @@ def skeleton(setup, *, unrestricted=(), levels=(), state=None, existing=None, fa
         op.marked = marked
     migration = WorkPackageSkeletonMigration(jira_client=jira, op_client=op)
     migration._get_j2o_origin_key_cf_id = lambda: 5
-    migration._build_skeleton_payload = lambda source, project_id, _cf: {
-        "subject": source.fields.summary,
+    migration._build_skeleton_payload = lambda jira_issue, project_id, j2o_cf_id: {
+        "subject": jira_issue.fields.summary,
         "project_id": project_id,
-        "_jira_key": source.key,
-        "_jira_id": str(source.id),
+        "_jira_key": jira_issue.key,
+        "_jira_id": str(jira_issue.id),
     }
     result = migration.run()
     created = {(payload["subject"], payload["project_id"]) for payload in op.payloads}
@@ -390,11 +390,11 @@ def test_level_mapping_round_trips_through_the_real_mapping_facade(setup, monkey
     jira, op = fake_jira([issue(1)], level_issues()), FakeOpenProject()
     migration = WorkPackageSkeletonMigration(jira_client=jira, op_client=op)
     migration._get_j2o_origin_key_cf_id = lambda: 5
-    migration._build_skeleton_payload = lambda source, project_id, _cf: {
-        "subject": source.fields.summary,
+    migration._build_skeleton_payload = lambda jira_issue, project_id, j2o_cf_id: {
+        "subject": jira_issue.fields.summary,
         "project_id": project_id,
-        "_jira_key": source.key,
-        "_jira_id": str(source.id),
+        "_jira_key": jira_issue.key,
+        "_jira_id": str(jira_issue.id),
     }
     assert migration.run().success
     stored = json.loads((data / "security_level_work_package_mapping.json").read_text())
@@ -463,11 +463,11 @@ def test_rerun_after_a_lost_batch_answer_adopts_instead_of_creating_again(setup)
             op._create_work_packages_batch.side_effect = lost_answer
         migration = WorkPackageSkeletonMigration(jira_client=jira, op_client=op)
         migration._get_j2o_origin_key_cf_id = lambda: 5
-        migration._build_skeleton_payload = lambda source, project_id, _cf: {
-            "subject": source.fields.summary,
+        migration._build_skeleton_payload = lambda jira_issue, project_id, j2o_cf_id: {
+            "subject": jira_issue.fields.summary,
             "project_id": project_id,
-            "_jira_key": source.key,
-            "_jira_id": str(source.id),
+            "_jira_key": jira_issue.key,
+            "_jira_id": str(jira_issue.id),
         }
         return migration.run(), op
 
@@ -533,11 +533,9 @@ def live_op(live=None):
 
 
 def content(setup, *, unrestricted=(), levels=(), level_map=None, wp_map=None, live=None, **kwargs):
-    setup(**kwargs)
-    import src.config as cfg
-
+    mappings, _ = setup(**kwargs)
     if level_map is not None:
-        cfg.mappings.data["security_level_work_package"] = level_map
+        mappings.data["security_level_work_package"] = level_map
     jira, op = fake_jira(list(unrestricted), list(levels)), live_op(live)
     migration = WorkPackageContentMigration(jira_client=jira, op_client=op)
     migration.work_package_mapping = wp_map or {"1": {"jira_key": "APP-1", "openproject_id": 500}}
@@ -620,10 +618,8 @@ def test_content_refuses_an_issue_the_selection_no_longer_keeps(setup):
 
 
 def test_content_refuses_an_issue_whose_level_changed_between_the_two_searches(setup):
-    setup()
-    import src.config as cfg
-
-    cfg.mappings.data["security_level_work_package"] = LEVEL_MAP
+    mappings, _ = setup()
+    mappings.data["security_level_work_package"] = LEVEL_MAP
     light, full = level_issues(), level_issues()
     full[0].raw["fields"]["security"] = {"id": "10001"}
     jira, op = fake_jira([], []), live_op()

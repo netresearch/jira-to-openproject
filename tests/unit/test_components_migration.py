@@ -4,6 +4,7 @@
 import base64
 import json
 from types import SimpleNamespace
+from typing import TYPE_CHECKING, cast
 from unittest.mock import Mock
 
 import pytest
@@ -16,6 +17,10 @@ from tests.unit.test_level_attachments import LIGHT as LEVEL_LIGHT
 from tests.unit.test_level_attachments import LIVE as LEVEL_LIVE
 from tests.unit.test_level_work_packages import SUB_PROJECT, level_issues
 from tests.unit.test_level_work_packages import setup as level_work_package_setup  # noqa: F401  (fixture)
+
+if TYPE_CHECKING:
+    from src.infrastructure.jira.jira_client import JiraClient
+    from src.infrastructure.openproject.openproject_client import OpenProjectClient
 
 
 def source(number, components, **fields):
@@ -33,8 +38,9 @@ def migration(monkeypatch):
 
     monkeypatch.setitem(config.jira_config, "projects", ["APP"])
     jira = Mock(base_url="https://jira.example.org")
-    app = ComponentsMigration(jira_client=jira, op_client=Mock())
-    app.op_client.get_project_wp_cf_snapshot.return_value = []
+    op = Mock()
+    op.get_project_wp_cf_snapshot.return_value = []
+    app = ComponentsMigration(jira_client=jira, op_client=op)
     maps = {
         "project": {"APP": 7, "OTHER": 99},
         "work_package": {
@@ -228,7 +234,7 @@ def _level_run(
     jira, op = _LevelJira(moved, omitted), _LevelOpenProject(live, SECOND_LIVE if second_level else None, snapshot)
     if catalogue is not None:
         jira.jira.project_components.return_value = catalogue
-    migration = ComponentsMigration(jira_client=jira, op_client=op)
+    migration = ComponentsMigration(jira_client=cast("JiraClient", jira), op_client=cast("OpenProjectClient", op))
     results = [migration.run() for _ in range(runs)]
     return SimpleNamespace(result=results[-1], results=results, jira=jira, op=op, writes=writes, mappings=mappings)
 

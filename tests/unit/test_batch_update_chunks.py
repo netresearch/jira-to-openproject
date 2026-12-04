@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import json
 import logging
-from typing import Any
+from typing import TYPE_CHECKING, Any, cast
 
 import pytest
 
@@ -16,6 +16,9 @@ from src.infrastructure.openproject.openproject_work_package_service import (
     BATCH_UPDATE_TIMEOUT_SECONDS,
     OpenProjectWorkPackageService,
 )
+
+if TYPE_CHECKING:
+    from src.infrastructure.openproject.openproject_client import OpenProjectClient
 
 
 class _Rails:
@@ -42,13 +45,18 @@ class _Rails:
         }
 
 
+def _service(rails: _Rails) -> OpenProjectWorkPackageService:
+    """Build the service on the Rails double standing in for the real client."""
+    return OpenProjectWorkPackageService(cast("OpenProjectClient", rails))
+
+
 def _rows(count: int) -> list[dict[str, Any]]:
     return [{"id": i, "description": f"text {i}"} for i in range(1, count + 1)]
 
 
 def test_large_row_set_travels_in_chunks_with_the_explicit_timeout() -> None:
     rails = _Rails()
-    answer = OpenProjectWorkPackageService(rails).batch_update_work_packages(_rows(250))  # type: ignore[arg-type]
+    answer = _service(rails).batch_update_work_packages(_rows(250))
 
     assert [len(ids) for ids, _ in rails.calls] == [100, 100, 50]
     assert [ids[0] for ids, _ in rails.calls] == [1, 101, 201]
@@ -59,7 +67,7 @@ def test_large_row_set_travels_in_chunks_with_the_explicit_timeout() -> None:
 
 def test_a_failed_chunk_reports_its_rows_as_failed_and_the_others_still_run() -> None:
     rails = _Rails(failing=(2,))
-    answer = OpenProjectWorkPackageService(rails).batch_update_work_packages(_rows(250))  # type: ignore[arg-type]
+    answer = _service(rails).batch_update_work_packages(_rows(250))
 
     assert len(rails.calls) == 3
     assert answer["updated"] == 150
@@ -71,14 +79,14 @@ def test_a_failed_chunk_reports_its_rows_as_failed_and_the_others_still_run() ->
 
 def test_rows_up_to_one_chunk_take_one_call() -> None:
     rails = _Rails()
-    OpenProjectWorkPackageService(rails).batch_update_work_packages(_rows(BATCH_UPDATE_CHUNK_ROWS))  # type: ignore[arg-type]
+    _service(rails).batch_update_work_packages(_rows(BATCH_UPDATE_CHUNK_ROWS))
 
     assert len(rails.calls) == 1
 
 
 def test_no_rows_take_no_call() -> None:
     rails = _Rails()
-    answer = OpenProjectWorkPackageService(rails).batch_update_work_packages([])  # type: ignore[arg-type]
+    answer = _service(rails).batch_update_work_packages([])
 
     assert rails.calls == []
     assert answer["updated"] == 0
@@ -95,7 +103,7 @@ def test_an_answer_that_is_no_mapping_fails_only_its_chunk(monkeypatch: pytest.M
         return "garbage" if len(calls) == 2 else answer_rows(script, timeout)
 
     monkeypatch.setattr(rails, "execute_json_query", answer)
-    result = OpenProjectWorkPackageService(rails).batch_update_work_packages(_rows(250))  # type: ignore[arg-type]
+    result = _service(rails).batch_update_work_packages(_rows(250))
 
     assert result["updated"] == 150
     assert result["failed"] == 100

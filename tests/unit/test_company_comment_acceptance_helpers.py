@@ -9,13 +9,16 @@ import json
 import os
 import subprocess
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any, cast
 
 import pytest
 
 from src.application.components.admin_scheme_migration import ROLE_NAME_MAPPING
 from tests.integration import company_comment_load as load
 from tests.integration import company_comment_sample as sample
+
+if TYPE_CHECKING:
+    from tests.integration.company_comment_stack import JiraAdmin
 from tests.integration import test_company_comment_acceptance as acceptance
 
 pytestmark = pytest.mark.unit
@@ -79,7 +82,7 @@ def test_only_administrators_and_baseline_roles_grant_browsing():
 
     admin = Admin()
     roles = {"Administrators": 1, "Developers": 2, "Users": 3}
-    assert load._permission_scheme(admin, roles, "Developers") == 7  # type: ignore[arg-type]
+    assert load._permission_scheme(cast("JiraAdmin", admin), roles, "Developers") == 7
     browse = {
         row["holder"]["parameter"] for row in admin.payload["permissions"] if row["permission"] == "BROWSE_PROJECTS"
     }

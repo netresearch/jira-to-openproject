@@ -23,13 +23,13 @@ import pytest
 try:
     from jira.exceptions import JIRAError
 except ImportError:  # pragma: no cover - compatibility for older jira package
-    from jira import JIRAError  # type: ignore  # pragma: no cover
+    from jira import JIRAError  # pragma: no cover
 
 try:
-    from jira.resources import Issue  # type: ignore
+    from jira.resources import Issue
 except ImportError, AttributeError:  # pragma: no cover - fallback for newer releases
 
-    class Issue:  # type: ignore[misc]
+    class Issue:
         pass
 
 

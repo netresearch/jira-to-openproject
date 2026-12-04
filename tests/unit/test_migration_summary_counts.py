@@ -1,8 +1,13 @@
 # Copyright (c) 2024-2026 Lufox Digital GmbH
 # SPDX-License-Identifier: MIT
 
+from typing import TYPE_CHECKING, cast
+
 from src.migration import _extract_counts
 from src.models.component_results import ComponentResult
+
+if TYPE_CHECKING:
+    from src.application.components.base_migration import BaseMigration
 
 
 def test_extract_counts_from_details() -> None:
@@ -84,7 +89,7 @@ def test_change_detection_failure_after_write_is_not_retried_via_legacy_run() ->
     tracked = Mock(side_effect=AttributeError("missing result attribute after write"))
     legacy = Mock()
     component = SimpleNamespace(run_with_change_detection=tracked, run=legacy)
-    result = _run_component("test_component", component)
+    result = _run_component("test_component", cast("BaseMigration", component))
     assert result.success is False
     assert result.errors == ["missing result attribute after write"]
     tracked.assert_called_once()

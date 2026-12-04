@@ -5,6 +5,7 @@
 
 import json
 from types import SimpleNamespace
+from typing import TYPE_CHECKING, cast
 from unittest.mock import Mock
 
 import pytest
@@ -14,6 +15,9 @@ from tests.unit.test_level_attachments import LIGHT as LEVEL_SEARCH
 from tests.unit.test_level_attachments import LIVE
 from tests.unit.test_level_work_packages import level_issues
 from tests.unit.test_level_work_packages import setup as level_work_package_setup  # noqa: F401  (fixture)
+
+if TYPE_CHECKING:
+    from src.infrastructure.openproject.openproject_client import OpenProjectClient
 
 ORDINARY = {
     "1": {"jira_key": "APP-1", "openproject_id": 500, "project_key": "APP"},
@@ -55,7 +59,7 @@ def _run(level_setup, *, live=None, ordinary=None, level_map=None, runs=1, **kw)
         level_issues()[startAt : startAt + maxResults] if jql == LEVEL_SEARCH else pytest.fail(jql)
     )
     op = FakeOpenProject(live)
-    migration = InlineRefsMigration(jira_client=jira, op_client=op)
+    migration = InlineRefsMigration(jira_client=jira, op_client=cast("OpenProjectClient", op))
     results = [migration.run() for _ in range(runs)]
     return SimpleNamespace(result=results[-1], results=results, jira=jira, op=op, mappings=mappings)
 

@@ -101,6 +101,7 @@ def test_group_migration_creates_groups_and_syncs_members(tmp_path, dummy_mappin
     result = migration.run()
 
     assert result.success
+    assert isinstance(result.data, dict)
     assert result.data["groups_created"] == 2
     assert dummy_mappings.get_mapping("group") is not None
 

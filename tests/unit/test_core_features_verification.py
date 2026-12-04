@@ -21,9 +21,13 @@ of the feature is present and working.
 
 from pathlib import Path
 from types import SimpleNamespace
+from typing import TYPE_CHECKING, cast
 from unittest.mock import Mock
 
 import pytest
+
+if TYPE_CHECKING:
+    from jira.resources import Issue
 
 
 class TestJ2O2MarkdownConversion:
@@ -216,15 +220,16 @@ class TestJ2O1MetadataPreservation:
         from src.application.components.work_package_migration import WorkPackageMigration
 
         migration = object.__new__(WorkPackageMigration)
-        migration.op_client = Mock()
+        op_client = Mock()
+        migration.op_client = op_client
         migration.logger = Mock()
-        migration.op_client.ensure_custom_field.return_value = {"id": 12}
+        op_client.ensure_custom_field.return_value = {"id": 12}
         migration._ensure_provenance_field_ids()
-        registered = {call.args[0] for call in migration.op_client.ensure_custom_field.call_args_list}
+        registered = {call.args[0] for call in op_client.ensure_custom_field.call_args_list}
         assert {"J2O Origin System", "J2O Origin Key", "J2O Origin URL", "J2O Origin ID"} <= registered
-        migration.op_client.ensure_custom_field.reset_mock()
+        op_client.ensure_custom_field.reset_mock()
         migration._ensure_provenance_field_ids()
-        migration.op_client.ensure_custom_field.assert_not_called()
+        op_client.ensure_custom_field.assert_not_called()
 
     def test_user_associations_preserved(self):
         """The issue projection keeps the association migrator's reporter, assignee and watchers."""
@@ -251,7 +256,7 @@ class TestJ2O1MetadataPreservation:
             return {"warnings": []}
 
         migration.enhanced_user_migrator.migrate_user_associations.side_effect = associate
-        result = migration.prepare_work_package(issue, 9)
+        result = migration.prepare_work_package(cast("Issue", issue), 9)
         assert {key: result[key] for key in associations} == associations
 
     def test_enhanced_user_association_migrator_used(self):
@@ -288,11 +293,12 @@ class TestJ2O1MetadataPreservation:
         from src.infrastructure.openproject.openproject_bulk_create_service import LegacyJournalReplayError
 
         migration = WorkPackageMigration.__new__(WorkPackageMigration)
-        migration.op_client = Mock()
+        op_client = Mock()
+        migration.op_client = op_client
         issue = {"key": "SYNTH-1", "changelog": {"total": 1, "histories": [{"items": []}]}}
         with pytest.raises(LegacyJournalReplayError, match="work_packages_content"):
             migration.prepare_work_package(issue, 9)
-        assert not migration.op_client.mock_calls
+        assert not op_client.mock_calls
 
     def test_metadata_completeness(self):
         """Verify comprehensive metadata fields are extracted."""
@@ -412,6 +418,7 @@ class TestJ2O96MigrationCompleteness:
 
         for component_name in DEFAULT_COMPONENT_SEQUENCE:
             factory = factories.get(component_name)
+            assert factory is not None
             migration_instance = factory()
 
             # Get the run method's signature

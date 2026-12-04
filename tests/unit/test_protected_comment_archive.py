@@ -43,6 +43,7 @@ def verify_offline_key_lifecycle(tmp_path, capsys):
     with sqlite3.connect(":memory:") as db:
         db.execute("create table archives(wp integer primary key, digest text, blob blob)")
         blob = cached_blob(db, 22, views)
+        assert blob is not None
         assert cached_blob(db, 22, views) == blob
         assert len(json.loads(blob)["envelopes"]) == 1
         assert b"private text" not in blob

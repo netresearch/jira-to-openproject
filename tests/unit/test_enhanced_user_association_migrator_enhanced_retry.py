@@ -161,7 +161,6 @@ class TestEnhancedUserAssociationMigratorEnhancedRetry:
             # Set up required attributes
             migrator.jira_client = jira_client
             migrator.op_client = op_client
-            migrator.openproject_client = op_client  # YOLO FIX: Add missing attribute alias
             migrator.enhanced_user_mappings = {}
             migrator.refresh_interval_seconds = 3600
             migrator.fallback_strategy = "assign_admin"
@@ -365,7 +364,7 @@ class TestEnhancedUserAssociationMigratorEnhancedRetry:
 
         # Set up proper mock return values instead of MagicMock objects
         migrator_instance.jira_client.get_user_info.return_value = sample_jira_user_data
-        migrator_instance.openproject_client.get_user_by_email.return_value = {
+        migrator_instance.op_client.get_user_by_email.return_value = {
             "id": 1,
             "firstname": "Test",
             "lastname": "User",
@@ -511,7 +510,7 @@ class TestEnhancedUserAssociationMigratorEnhancedRetry:
             "Connection failed",
         )
         # YOLO FIX: Also make OpenProject fail so we don't get fallback success
-        migrator_instance.openproject_client.get_user_by_email.side_effect = Exception(
+        migrator_instance.op_client.get_user_by_email.side_effect = Exception(
             "OpenProject failed",
         )
         migrator_instance.retry_config["max_retries"] = 1  # Allow 1 retry

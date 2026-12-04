@@ -10,6 +10,7 @@ production stores it. The assertions read the work packages named in the compone
 import json
 import re
 from types import SimpleNamespace
+from typing import TYPE_CHECKING, cast
 from unittest.mock import MagicMock
 
 import pytest
@@ -30,6 +31,10 @@ from tests.unit.test_level_attachments import LIGHT as LEVEL_SEARCH
 from tests.unit.test_level_attachments import LIVE
 from tests.unit.test_level_work_packages import level_issues
 from tests.unit.test_level_work_packages import setup as level_work_package_setup  # noqa: F401  (fixture)
+
+if TYPE_CHECKING:
+    from src.infrastructure.jira.jira_client import JiraClient
+    from src.infrastructure.openproject.openproject_client import OpenProjectClient
 
 COMPONENTS = {
     "customfields_generic": CustomFieldsGenericMigration,
@@ -183,7 +188,7 @@ def _run(level_setup, component, *, live=None, ordinary=None, level_map=None, ru
         mappings.data["security_level_work_package"] = level_map
     batch_level = None if kw.get("on", True) else ORDINARY_LEVEL
     jira, op = FakeJira(moved, omitted, fails, batch_level), _op(LIVE if live is None else live)
-    migration = COMPONENTS[component](jira_client=jira, op_client=op)
+    migration = COMPONENTS[component](jira_client=cast("JiraClient", jira), op_client=cast("OpenProjectClient", op))
     results, written = [], []
     for _ in range(runs):
         start = len(op.method_calls)

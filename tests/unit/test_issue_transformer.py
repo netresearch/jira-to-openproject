@@ -17,12 +17,16 @@ from __future__ import annotations
 import logging
 from datetime import UTC, datetime
 from types import SimpleNamespace
-from typing import Any
+from typing import TYPE_CHECKING, Any, cast
 
 import pytest
 
 from src.application.transformers.issue_transformer import IssueTransformer
 from src.domain.enums import JournalEntryType
+
+if TYPE_CHECKING:
+    from src.display import ExtendedLogger
+    from src.utils.enhanced_timestamp_migrator import EnhancedTimestampMigrator
 
 
 class _RecordingLogger:
@@ -151,7 +155,7 @@ class TestResolveJournalAuthorId:
         transformer = IssueTransformer(owner=owner)
 
         result = transformer.resolve_journal_author_id(
-            None,  # type: ignore[arg-type]
+            None,
             "ABC-3",
             JournalEntryType.COMMENT,
         )
@@ -311,7 +315,7 @@ class TestDeriveSnapshotTimestamp:
         transformer = IssueTransformer(owner=owner)
 
         assert transformer.derive_snapshot_timestamp([]) is None
-        assert transformer.derive_snapshot_timestamp(None) is None  # type: ignore[arg-type]
+        assert transformer.derive_snapshot_timestamp(None) is None
 
     def test_skips_non_dict_entries(self) -> None:
         owner = _make_owner()
@@ -817,9 +821,9 @@ def test_work_package_migration_delegates_via_lazy_transformer() -> None:
     from src.application.components.work_package_migration import WorkPackageMigration
 
     migration = WorkPackageMigration.__new__(WorkPackageMigration)
-    migration.logger = logging.getLogger("test")
+    migration.logger = cast("ExtendedLogger", logging.getLogger("test"))
     migration.start_date_fields = ["customfield_18690"]
-    migration.enhanced_timestamp_migrator = _IdentityNormalizer()
+    migration.enhanced_timestamp_migrator = cast("EnhancedTimestampMigrator", _IdentityNormalizer())
     migration.status_category_by_id = {}
     migration.status_category_by_name = {}
 

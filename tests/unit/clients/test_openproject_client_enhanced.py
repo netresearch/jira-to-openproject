@@ -30,15 +30,15 @@ if "jira" not in sys.modules:
     class _DummyIssue:  # pragma: no cover - simple stand-in
         pass
 
-    jira_module.JIRA = _DummyJIRA
-    jira_module.Issue = _DummyIssue
+    jira_module.JIRA = _DummyJIRA  # ty: ignore[missing-attribute]  # fake module injected into sys.modules
+    jira_module.Issue = _DummyIssue  # ty: ignore[missing-attribute]  # fake module injected into sys.modules
     exceptions_module = types.ModuleType("jira.exceptions")
 
     class _DummyJIRAError(Exception):
         pass
 
-    exceptions_module.JIRAError = _DummyJIRAError
-    jira_module.exceptions = exceptions_module
+    exceptions_module.JIRAError = _DummyJIRAError  # ty: ignore[missing-attribute]  # fake module injected into sys.modules
+    jira_module.exceptions = exceptions_module  # ty: ignore[missing-attribute]  # fake module injected into sys.modules
     sys.modules["jira"] = jira_module
     sys.modules["jira.exceptions"] = exceptions_module
 
@@ -475,7 +475,7 @@ class TestEnsureReportingProject:
                 "identifier": "j2o-reporting",
             }
 
-        op_client.execute_query_to_json_file = MagicMock(side_effect=fake_execute)  # type: ignore[assignment]
+        op_client.execute_query_to_json_file = MagicMock(side_effect=fake_execute)
 
         result = op_client.ensure_reporting_project("J2O Reporting!", "Jira Dashboards")
 
@@ -486,13 +486,13 @@ class TestEnsureReportingProject:
         assert "enabled_module_names: ['wiki']" in script
 
     def test_ensure_reporting_project_raises_on_failure(self, op_client):
-        op_client.execute_query_to_json_file = MagicMock(  # type: ignore[assignment]
+        op_client.execute_query_to_json_file = MagicMock(
             return_value={"success": False, "error": "workspace type invalid"},
         )
         with pytest.raises(QueryExecutionError, match="workspace type invalid"):
             op_client.ensure_reporting_project("reporting", "Dashboards")
 
     def test_ensure_reporting_project_unexpected_payload(self, op_client):
-        op_client.execute_query_to_json_file = MagicMock(return_value="not-a-dict")  # type: ignore[assignment]
+        op_client.execute_query_to_json_file = MagicMock(return_value="not-a-dict")
         with pytest.raises(QueryExecutionError, match="Unexpected response"):
             op_client.ensure_reporting_project("reporting", "Dashboards")

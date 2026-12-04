@@ -9,11 +9,15 @@ import json
 import shutil
 import subprocess
 from types import SimpleNamespace
+from typing import TYPE_CHECKING, cast
 from unittest.mock import MagicMock
 
 import pytest
 
 from src.application.components.inline_refs_migration import InlineRefsMigration
+
+if TYPE_CHECKING:
+    from src.models import ComponentResult
 
 HARNESS = r"""
 class FakeAttachments
@@ -61,7 +65,9 @@ def _rewrite(description: str, names: list[str]) -> tuple[dict, str]:
         pytest.skip("Ruby is required to exercise the generated rewrite script")
     op = MagicMock()
     op.execute_script_with_data.return_value = {"status": "success", "data": {"updated": 0, "failed": 0, "digests": {}}}
-    InlineRefsMigration(jira_client=MagicMock(), op_client=op)._load(SimpleNamespace(data={"work_package_ids": [1]}))
+    InlineRefsMigration(jira_client=MagicMock(), op_client=op)._load(
+        cast("ComponentResult", SimpleNamespace(data={"work_package_ids": [1]}))
+    )
     script = "require 'json'\n" + HARNESS + op.execute_script_with_data.call_args.args[0]
     script += 'puts "J2O_DESCRIPTION" + WPS[1].description\n'
     out = subprocess.run(

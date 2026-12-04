@@ -82,7 +82,14 @@ def test_cli_publishes_observed_component_boundaries_and_counts(local_run) -> No
     assert finished.migration_id == first.migration_id == second.migration_id
     assert finished.status == "completed"
     assert finished.current_component is None
-    assert all(phase.started_at <= phase.finished_at for phase in finished.phases)
+    assert all(
+        phase.started_at is not None and phase.finished_at is not None and phase.started_at <= phase.finished_at
+        for phase in finished.phases
+    )
+    assert first.last_update is not None
+    assert second.last_update is not None
+    assert finished.finished_at is not None
+    assert finished.last_update is not None
     assert (
         finished.start_time <= first.last_update <= second.last_update <= finished.finished_at <= finished.last_update
     )

@@ -19,6 +19,7 @@ query paths (``project_service``, ``status_type_service``,
 from __future__ import annotations
 
 from pathlib import Path
+from typing import cast
 from unittest.mock import MagicMock
 
 from src.infrastructure.openproject.openproject_file_transfer_service import (
@@ -50,7 +51,7 @@ def _make_service() -> tuple[OpenProjectFileTransferService, MagicMock]:
 
 def test_legacy_list_cleanup_releases_only_owned_staging(tmp_path: Path) -> None:
     service, fake_ssh = _make_service()
-    docker = service._client.docker_client
+    docker = cast("MagicMock", service._client.docker_client)
     directories = ["/private/j2o-stage.aaaaaaaaaa", "/private/j2o-stage.bbbbbbbbbb"]
 
     def execute(command: str) -> tuple[str, str, int]:

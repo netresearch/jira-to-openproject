@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 from types import SimpleNamespace
+from typing import TYPE_CHECKING, cast
 
 import pytest
 import requests
@@ -14,6 +15,9 @@ from requests.adapters import HTTPAdapter
 
 from src.application.components.reporting_migration import ReportingMigration
 from src.infrastructure.jira.comment_audience import select_comments
+
+if TYPE_CHECKING:
+    from src.infrastructure.jira.jira_client import JiraClient
 
 BASE = "https://jira.example.invalid"
 
@@ -49,7 +53,7 @@ def test_public_report_uses_the_jira_ca_bundle(monkeypatch, tmp_path, transport)
     bundle = str(tmp_path / "private-ca.pem")
     monkeypatch.setenv("REQUESTS_CA_BUNDLE", bundle)
     migration = ReportingMigration.__new__(ReportingMigration)
-    migration.jira_client = _jira()
+    migration.jira_client = cast("JiraClient", _jira())
     bodies.append({"id": "28", "name": "Shared"})
 
     public, held = migration._public_records("filter", [{"id": "28"}])
@@ -83,7 +87,7 @@ def test_disabled_jira_verification_never_reaches_the_anonymous_proof(monkeypatc
     monkeypatch.delenv("REQUESTS_CA_BUNDLE", raising=False)
     monkeypatch.delenv("CURL_CA_BUNDLE", raising=False)
     migration = ReportingMigration.__new__(ReportingMigration)
-    migration.jira_client = _jira(verify=False)
+    migration.jira_client = cast("JiraClient", _jira(verify=False))
     bodies.append({"id": "28"})
 
     migration._public_records("filter", [{"id": "28"}])

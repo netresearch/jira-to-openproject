@@ -66,7 +66,6 @@ class TestEnhancedUserAssociationMigratorRetry:
 
             # Set proper attributes
             migrator.refresh_interval_seconds = 3600
-            migrator.fallback_admin_user_id = "admin123"
 
             return migrator
 

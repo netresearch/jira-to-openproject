@@ -4,7 +4,7 @@
 
 """Tests for the MarkdownConverter class."""
 
-from src.utils.markdown_converter import MarkdownConverter
+from src.utils.markdown_converter import MarkdownConverter, MentionTarget
 
 
 class TestMarkdownConverter:
@@ -18,7 +18,7 @@ class TestMarkdownConverter:
 
     def test_init_with_mappings(self) -> None:
         """Test initialization with user and work package mappings."""
-        user_mapping = {"jdoe": 123, "asmith": 456}
+        user_mapping: dict[str, MentionTarget] = {"jdoe": 123, "asmith": 456}
         wp_mapping = {"PROJ-1": 1, "PROJ-2": 2}
 
         converter = MarkdownConverter(user_mapping, wp_mapping)
@@ -30,7 +30,7 @@ class TestMarkdownConverter:
         converter = MarkdownConverter()
 
         assert converter.convert("") == ""
-        assert converter.convert(None) == ""
+        assert converter.convert(None) == ""  # ty: ignore[invalid-argument-type]  # deliberate None input
         assert converter.convert("   ") == ""
 
     def test_convert_basic_formatting(self) -> None:
@@ -175,7 +175,7 @@ Plain text content
 
     def test_convert_user_mentions_with_mapping(self) -> None:
         """Test user mention conversion with user mapping."""
-        user_mapping = {"john.doe": 123, "jane.smith": 456}
+        user_mapping: dict[str, MentionTarget] = {"john.doe": 123, "jane.smith": 456}
         converter = MarkdownConverter(user_mapping=user_mapping)
 
         text = "Hey [~john.doe] and [~jane.smith], please review this"
@@ -264,7 +264,7 @@ This is a helpful tip."""
 
     def test_convert_complex_document(self) -> None:
         """Test conversion of a complex document with multiple elements."""
-        user_mapping = {"developer": 123}
+        user_mapping: dict[str, MentionTarget] = {"developer": 123}
         wp_mapping = {"PROJ-456": 789}
         converter = MarkdownConverter(user_mapping, wp_mapping)
 
@@ -675,7 +675,7 @@ Content for option B with _italic_ text.
 
     def test_convert_mixed_content_with_attachment_mapping(self) -> None:
         """Test complex content with images, links, and other markup."""
-        user_mapping = {"developer": 123}
+        user_mapping: dict[str, MentionTarget] = {"developer": 123}
         wp_mapping = {"PROJ-456": 789}
         attachment_mapping = {
             "PROJ-123": {"screenshot.png": 500, "doc.pdf": 501},

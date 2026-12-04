@@ -3,6 +3,7 @@
 
 """Exercise privileged and anonymous views of the same paginated Jira resource."""
 
+from typing import Any
 from unittest.mock import Mock, patch
 
 import pytest
@@ -193,7 +194,7 @@ def test_cache_projects_only_known_changelog_data():
     from src.infrastructure.jira.comment_audience import issue_without_comments
 
     marker = "private plugin payload"
-    raw = {
+    raw: dict[str, dict[str, Any]] = {
         "changelog": {
             "unknown": marker,
             "startAt": 0,

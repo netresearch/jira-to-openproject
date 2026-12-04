@@ -853,6 +853,7 @@ class TestGlobalDecorators:
 
         # Should process in batches
         result = test_batch_process([1, 2, 3, 4, 5])
+        assert isinstance(result, list)
         assert sorted(result) == [2, 3, 4, 5, 6]
 
     def test_global_performance_stats(self) -> None:
@@ -904,6 +905,7 @@ class TestPerformanceIntegration:
 
         # Verify results
         expected = [f"result_for_{i}" for i in items]
+        assert isinstance(results, list)
         assert sorted(results) == sorted(expected)
 
         # Verify caching worked (second call to same items should use cache)

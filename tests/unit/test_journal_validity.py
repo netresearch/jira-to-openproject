@@ -14,12 +14,19 @@ from __future__ import annotations
 
 import re
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import Any, TypedDict
 from unittest.mock import MagicMock
 
 import pytest
 
 pytestmark = pytest.mark.unit
+
+
+class _Period(TypedDict):
+    """A journal validity period as the Ruby script computes it; the last one is open-ended."""
+
+    start: datetime
+    end: datetime | None
 
 
 # ============================================================================
@@ -164,7 +171,7 @@ class TestValidityPeriodCalculation:
     def _calculate_validity_periods(
         self,
         operations: list[dict[str, Any]],
-    ) -> list[dict[str, datetime | None]]:
+    ) -> list[_Period]:
         """Calculate validity periods using the same logic as Ruby script.
 
         This mirrors the compute_timestamp_and_validity lambda in create_work_package_journals.rb
@@ -179,7 +186,7 @@ class TestValidityPeriodCalculation:
             ),
         )
 
-        periods = []
+        periods: list[_Period] = []
         last_used_timestamp = None
 
         for i, op in enumerate(sorted_ops):
@@ -389,6 +396,7 @@ class TestJournalEdgeCases:
 
         # Should still maintain non-overlapping
         assert len(periods) == 2
+        assert periods[0]["end"] is not None
         assert periods[0]["end"] <= periods[1]["start"]
 
     def test_future_timestamps_handled(self) -> None:

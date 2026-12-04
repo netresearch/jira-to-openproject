@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import logging
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, cast
 from unittest.mock import MagicMock
 
 import pytest
@@ -428,7 +428,9 @@ def test_the_client_delegates_the_ensure_call() -> None:
 def test_a_same_named_field_of_another_format_is_refused() -> None:
     from src.infrastructure.openproject.openproject_custom_field_service import OpenProjectCustomFieldService
 
-    service = OpenProjectCustomFieldService(_Client(json_result={"id": 300, "field_format": "list"}))
+    service = OpenProjectCustomFieldService(
+        cast("OpenProjectClient", _Client(json_result={"id": 300, "field_format": "list"}))
+    )
 
     with pytest.raises(
         ValueError, match=r"Custom field 300 named 'Sprint' has format 'list', not the requested 'text'"
@@ -439,7 +441,9 @@ def test_a_same_named_field_of_another_format_is_refused() -> None:
 def test_a_same_named_field_of_the_requested_format_is_returned() -> None:
     from src.infrastructure.openproject.openproject_custom_field_service import OpenProjectCustomFieldService
 
-    service = OpenProjectCustomFieldService(_Client(json_result={"id": 300, "field_format": "text"}))
+    service = OpenProjectCustomFieldService(
+        cast("OpenProjectClient", _Client(json_result={"id": 300, "field_format": "text"}))
+    )
 
     assert service.ensure_wp_custom_field_id("Sprint", "text") == 300
 
@@ -451,7 +455,7 @@ def test_the_ensure_answer_is_read_per_field() -> None:
     client = _Client(script_result={"status": "success", "data": {"fields": {"21": answer}, "errors": {"22": "no"}}})
     request = [{"id": 21, "labels": ["Blue"], "multi": True}, {"id": 22, "labels": [], "multi": False}]
 
-    assert OpenProjectCustomFieldService(client).ensure_list_field_options(request) == {
+    assert OpenProjectCustomFieldService(cast("OpenProjectClient", client)).ensure_list_field_options(request) == {
         "fields": {21: answer},
         "errors": {22: "no"},
     }
@@ -471,7 +475,7 @@ def test_the_ensure_answer_is_read_per_field() -> None:
 def test_an_unconfirmed_ensure_answer_raises(script_result: Any) -> None:
     from src.infrastructure.openproject.openproject_custom_field_service import OpenProjectCustomFieldService
 
-    service = OpenProjectCustomFieldService(_Client(script_result=script_result))
+    service = OpenProjectCustomFieldService(cast("OpenProjectClient", _Client(script_result=script_result)))
 
     with pytest.raises(QueryExecutionError, match="did not confirm the list field options"):
         service.ensure_list_field_options([{"id": 21, "labels": ["Blue"], "multi": False}])

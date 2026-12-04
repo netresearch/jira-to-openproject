@@ -80,9 +80,6 @@ class TestStalenessDetection:
                 op_client=mock_op_client,
             )
 
-            # ARCHITECTURE FIX: Attach the mock config to the migrator instance
-            migrator.config = mock_config
-
             # Clean cache setup - no file system dependencies
             migrator.enhanced_user_mappings = {}
 
@@ -235,9 +232,6 @@ class TestDurationParsing:
                 op_client=mock_op_client,
             )
 
-            # ARCHITECTURE FIX: Attach the mock config to the migrator instance
-            migrator.config = mock_config
-
             # Clean cache setup - no file system dependencies
             migrator.enhanced_user_mappings = {}
             migrator._save_enhanced_mappings = MagicMock()
@@ -347,9 +341,6 @@ class TestConfigurationLoading:
                 op_client=mock_op_client,
             )
 
-            # ARCHITECTURE FIX: Attach the mock config to the migrator instance
-            migrator.config = mock_config
-
             # Clean cache setup - no file system dependencies
             migrator.enhanced_user_mappings = {}
             migrator._save_enhanced_mappings = MagicMock()
@@ -433,12 +424,8 @@ class TestRefreshUserMapping:
                 op_client=mock_op_client,
             )
 
-            # ARCHITECTURE FIX: Attach the mock config to the migrator instance
-            migrator.config = mock_config
-
             # Refresh-specific config
             migrator.refresh_interval_seconds = 3600
-            migrator.fallback_admin_user_id = "admin123"
 
             # Clean cache setup - no file system dependencies
             migrator.enhanced_user_mappings = {}
@@ -783,9 +770,6 @@ class TestSecurityFeatures:
                 jira_client=mock_jira_client,
                 op_client=mock_op_client,
             )
-
-            # ARCHITECTURE FIX: Attach the mock config to the migrator instance
-            migrator.config = mock_config
 
             # Clean cache setup - no file system dependencies
             migrator.enhanced_user_mappings = {}
