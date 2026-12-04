@@ -32,8 +32,10 @@ from src.utils.validators import validate_jira_key
 
 _REFRESHED_MAPPING_MESSAGE = "Successfully refreshed mapping for %s"
 _ENHANCED_USER_MAPPINGS_FILE = "enhanced_user_mappings.json"
-# Line prefix of the author script's JSON list of Jira keys whose update failed.
-_AUTHOR_FAILED_KEYS_MARKER = "J2O_AUTHOR_FAILED_KEYS="
+# The author script prints one line per Jira key whose update failed, then the count of those
+# lines. Short lines survive a console capture that breaks long rows apart.
+_AUTHOR_FAILED_KEY_PREFIX = "J2O_AUTHOR_FAILED_KEY="
+_AUTHOR_FAILED_COUNT_PREFIX = "J2O_AUTHOR_FAILED_COUNT="
 
 
 # =============================================================================
@@ -2537,19 +2539,31 @@ class EnhancedUserAssociationMigrator:
 
     @staticmethod
     def _parse_failed_author_keys(output: object) -> set[str] | None:
-        """Return the Jira keys the author script reported as failed, or None without its result line."""
+        """Return the Jira keys the author script reported as failed.
+
+        None when the count line is missing or does not match the key lines, because then
+        the report is incomplete and no update is confirmed.
+        """
         if not isinstance(output, str):
             return None
-        match = re.search(rf"^{_AUTHOR_FAILED_KEYS_MARKER}(\[.*\])$", output, re.MULTILINE)
-        if not match:
+        lines = [line.strip() for line in output.splitlines()]
+        counts = [
+            line.removeprefix(_AUTHOR_FAILED_COUNT_PREFIX)
+            for line in lines
+            if line.startswith(_AUTHOR_FAILED_COUNT_PREFIX)
+        ]
+        if len(counts) != 1 or not counts[0].isdigit():
             return None
-        try:
-            keys = json.loads(match.group(1))
-        except json.JSONDecodeError:
+        keys: list[str] = []
+        for line in lines:
+            if line.startswith(_AUTHOR_FAILED_KEY_PREFIX):
+                try:
+                    keys.append(str(json.loads(line.removeprefix(_AUTHOR_FAILED_KEY_PREFIX))))
+                except json.JSONDecodeError:
+                    return None
+        if len(keys) != int(counts[0]):
             return None
-        if not isinstance(keys, list):
-            return None
-        return {str(key) for key in keys}
+        return set(keys)
 
     @staticmethod
     def _find_work_package_id(work_package_mapping: dict[str, Any], jira_key: str) -> Any:
@@ -2647,7 +2661,8 @@ class EnhancedUserAssociationMigrator:
                 '  puts "Errors encountered:"',
                 '  errors.each { |error| puts "  #{error[:jira_key]}: #{error[:error]}" }',
                 "end",
-                f'puts "{_AUTHOR_FAILED_KEYS_MARKER}#{{errors.map {{ |error| error[:jira_key] }}.to_json}}"',
+                f'errors.each {{ |error| puts "{_AUTHOR_FAILED_KEY_PREFIX}#{{error[:jira_key].to_json}}" }}',
+                f'puts "{_AUTHOR_FAILED_COUNT_PREFIX}#{{errors.length}}"',
                 "",
                 "# Return results",
                 "{operations: operations, errors: errors}",

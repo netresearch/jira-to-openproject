@@ -39,7 +39,7 @@ def test_execute_rails_author_operations_uses_rails_console_execute() -> None:
     """RailsConsoleClient has no ``execute_script``; the author script runs through ``execute``."""
     migrator = _bare_migrator()
     rails_client = create_autospec(RailsConsoleClient, instance=True)
-    rails_client.execute.return_value = "Author preservation completed:\nJ2O_AUTHOR_FAILED_KEYS=[]"
+    rails_client.execute.return_value = "Author preservation completed:\nJ2O_AUTHOR_FAILED_COUNT=0"
     migrator.op_client = MagicMock(rails_client=rails_client)
     migrator._queue_rails_author_operation("TEST-1", 7, {"username": "j.doe"})
 
@@ -56,7 +56,7 @@ def test_execute_rails_author_operations_keeps_unmapped_operations_queued() -> N
     """An operation without a mapped work package gets no update, so it is neither counted nor dropped."""
     migrator = _bare_migrator()
     rails_client = create_autospec(RailsConsoleClient, instance=True)
-    rails_client.execute.return_value = "Author preservation completed:\nJ2O_AUTHOR_FAILED_KEYS=[]"
+    rails_client.execute.return_value = "Author preservation completed:\nJ2O_AUTHOR_FAILED_COUNT=0"
     migrator.op_client = MagicMock(rails_client=rails_client)
     migrator._queue_rails_author_operation("TEST-1", 7, {"username": "j.doe"})
     migrator._queue_rails_author_operation("TEST-2", 8, {"username": "m.roe"})
@@ -71,7 +71,7 @@ def test_execute_rails_author_operations_keeps_failed_updates_queued() -> None:
     """A Ruby update the script rescued is reported and stays queued; the successful one leaves."""
     migrator = _bare_migrator()
     rails_client = create_autospec(RailsConsoleClient, instance=True)
-    rails_client.execute.return_value = 'Errors: 1\nJ2O_AUTHOR_FAILED_KEYS=["TEST-2"]'
+    rails_client.execute.return_value = 'Errors: 1\nJ2O_AUTHOR_FAILED_KEY="TEST-2"\nJ2O_AUTHOR_FAILED_COUNT=1'
     migrator.op_client = MagicMock(rails_client=rails_client)
     migrator._queue_rails_author_operation("TEST-1", 7, {"username": "j.doe"})
     migrator._queue_rails_author_operation("TEST-2", 8, {"username": "m.roe"})
@@ -103,13 +103,33 @@ def test_execute_rails_author_operations_without_result_line_keeps_everything_qu
 
 
 def test_author_preservation_script_prints_failed_keys() -> None:
-    """The generated script ends by printing the failed Jira keys under the parsed prefix."""
+    """The generated script prints each failed Jira key, then their count, under the parsed prefixes."""
     migrator = _bare_migrator()
     migrator._queue_rails_author_operation("TEST-1", 7, {"username": "j.doe"})
 
     script = migrator._generate_author_preservation_script({"wp": {"jira_key": "TEST-1", "openproject_id": 42}})
 
-    assert 'puts "J2O_AUTHOR_FAILED_KEYS=#{errors.map { |error| error[:jira_key] }.to_json}"' in script
+    assert 'errors.each { |error| puts "J2O_AUTHOR_FAILED_KEY=#{error[:jira_key].to_json}" }' in script
+    assert 'puts "J2O_AUTHOR_FAILED_COUNT=#{errors.length}"' in script
+
+
+def test_execute_rails_author_operations_with_a_truncated_report_keeps_everything_queued() -> None:
+    """Fewer key lines than the count line states confirm nothing, so no operation leaves the queue."""
+    migrator = _bare_migrator()
+    rails_client = create_autospec(RailsConsoleClient, instance=True)
+    rails_client.execute.return_value = 'J2O_AUTHOR_FAILED_KEY="TEST-2"\nJ2O_AUTHOR_FAILED_COUNT=2'
+    migrator.op_client = MagicMock(rails_client=rails_client)
+    migrator._queue_rails_author_operation("TEST-1", 7, {"username": "j.doe"})
+    migrator._queue_rails_author_operation("TEST-2", 8, {"username": "m.roe"})
+    mapping = {
+        "wp1": {"jira_key": "TEST-1", "openproject_id": 42},
+        "wp2": {"jira_key": "TEST-2", "openproject_id": 43},
+    }
+
+    result = migrator.execute_rails_author_operations(mapping)
+
+    assert result["processed"] == 0
+    assert [operation["jira_key"] for operation in migrator._rails_operations_cache] == ["TEST-1", "TEST-2"]
 
 
 def test_markdown_converter_copies_a_read_only_user_mapping() -> None:

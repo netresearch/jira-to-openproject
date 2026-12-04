@@ -199,7 +199,8 @@ class RateLimiter:
                 # Re-read the clock: current_time is stale after waiting for the lock.
                 now = time.time()
                 # Recover tokens based on time passed
-                time_since_last = now - self.state.last_request_time
+                # A clock set back must not turn into negative tokens and a long wait.
+                time_since_last = max(0.0, now - self.state.last_request_time)
                 tokens_to_add = time_since_last * self.config.burst_recovery_rate
                 self.state.burst_tokens = min(
                     self.config.burst_capacity,

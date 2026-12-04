@@ -108,6 +108,25 @@ def test_burst_rate_limiter_records_when_the_wait_ended(monkeypatch: pytest.Monk
     assert limiter.state.last_request_time == clock["now"]
 
 
+def test_burst_rate_limiter_ignores_a_clock_set_back(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A clock that moves back must not create token debt: the wait stays one recovery interval."""
+    limiter = create_default_batch_processor(batch_size=10, max_workers=2, enable_rate_limiting=True).rate_limiter
+    assert limiter is not None
+    clock = {"now": 940.0, "slept": 0.0}
+
+    def sleep(seconds: float) -> None:
+        clock["now"] += seconds
+        clock["slept"] += seconds
+
+    monkeypatch.setattr("src.utils.rate_limiter.time", SimpleNamespace(time=lambda: clock["now"], sleep=sleep))
+    limiter.state.burst_tokens = 0.0
+    limiter.state.last_request_time = 1000.0
+
+    limiter.wait_if_needed()
+
+    assert clock["slept"] == pytest.approx(1.0 / limiter.config.burst_recovery_rate)
+
+
 def test_utils_package_exposes_error_recovery_lazily() -> None:
     """``from src.utils import error_recovery`` must work in a fresh interpreter."""
     completed = subprocess.run(
