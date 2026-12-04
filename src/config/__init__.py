@@ -263,8 +263,10 @@ class _MappingsProxy:
         setattr(get_mappings(), name, value)
 
 
-# Backward compatibility - seamless access for existing code using config.mappings
-mappings = _MappingsProxy()
+# Backward compatibility - seamless access for existing code using config.mappings.
+# The proxy forwards every attribute to the Mappings instance, so callers see the
+# Mappings interface.
+mappings: Mappings = cast("Mappings", _MappingsProxy())
 
 
 # Expose the function to get the full config

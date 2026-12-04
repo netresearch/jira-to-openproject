@@ -168,7 +168,7 @@ class EntityTypeRegistry:
         return all_types
 
 
-def register_entity_types(*entity_types: str) -> Callable[[type[BaseMigration]], type[BaseMigration]]:
+def register_entity_types[M: BaseMigration](*entity_types: str) -> Callable[[type[M]], type[M]]:
     """Register entity types for a migration class.
 
     Args:
@@ -184,7 +184,7 @@ def register_entity_types(*entity_types: str) -> Callable[[type[BaseMigration]],
 
     """
 
-    def decorator(cls: type[BaseMigration]) -> type[BaseMigration]:
+    def decorator(cls: type[M]) -> type[M]:
         EntityTypeRegistry.register(cls, list(entity_types))
         return cls
 
