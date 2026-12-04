@@ -174,7 +174,9 @@ def migratable_levels(report: dict[str, Any], edition: str) -> list[dict[str, An
     """Levels with at least one issue that goes to OpenProject on this edition; unexplained never."""
     kinds = _EDITIONS[edition]
     rows = report.get("levels")
-    _require(isinstance(rows, list), "Malformed inventory report")
+    if not isinstance(rows, list):
+        msg = "Malformed inventory report"
+        raise LevelProjectError(msg)
     selected = []
     for row in rows:
         _require(

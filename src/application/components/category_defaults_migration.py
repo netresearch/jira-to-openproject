@@ -6,12 +6,13 @@
 from __future__ import annotations
 
 import re
-from typing import Any
+from typing import Any, cast
 from urllib.parse import quote
 
 from src import config
 from src.application.components.base_migration import BaseMigration, register_entity_types
 from src.application.components.project_named_records import project_id
+from src.infrastructure.jira.jira_client import require_jira
 from src.infrastructure.openproject.category_defaults import apply_category_defaults
 from src.models import ComponentResult
 
@@ -31,7 +32,8 @@ def _candidate(actor: dict, mapping: dict, base: str) -> dict | None:
     if not isinstance(mapped, dict) or not (target := project_id(mapped)):
         return None
     url = f"{base}/secure/ViewProfile.jspa?"
-    url += f"accountId={quote(account)}" if account else f"name={quote(name or key)}"
+    # Without an account ID, key is set (checked above), so name or key is a string.
+    url += f"accountId={quote(account)}" if account else f"name={quote(cast('str', name or key))}"
     return {"id": target, "user_key": identity, "user_id": account or name or key, "url": url}
 
 
@@ -79,11 +81,14 @@ class CategoryDefaultsMigration(BaseMigration):
             if wanted and key not in wanted:
                 continue
             pid = project_id(value)
-            detail = self.jira_client.jira.project(key).raw
+            detail = require_jira(self.jira_client.jira).project(key).raw
             if not pid or detail["key"] != key or not re.fullmatch(r"[1-9]\d*", str(detail["id"]), re.ASCII):
                 msg = "Unverified project for Jira category defaults"
                 raise ValueError(msg)
-            rules = [_rule(item.raw, detail, base, users) for item in self.jira_client.jira.project_components(key)]
+            rules = [
+                _rule(item.raw, detail, base, users)
+                for item in require_jira(self.jira_client.jira).project_components(key)
+            ]
             if len({r["source"]["id"] for r in rules}) != len(rules):
                 msg = "Duplicate Jira component identity"
                 raise ValueError(msg)
@@ -103,7 +108,7 @@ class CategoryDefaultsMigration(BaseMigration):
 
     def _load(self, mapped: ComponentResult) -> ComponentResult:
         counts = {"updated": 0, "native": 0, "held": 0, "preserved": 0}
-        for project in mapped.data or []:
+        for project in self._data_rows(mapped):
             totals = apply_category_defaults(self.op_client, project)
             for key in counts:
                 counts[key] += totals[key]

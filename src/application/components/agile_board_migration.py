@@ -342,7 +342,7 @@ class AgileBoardMigration(BaseMigration):
         targets = {}
         for outer_key, value in work_packages.items():
             key = self._inner_jira_key(outer_key, value)
-            target = self._resolve_wp_id(work_packages, outer_key)
+            target = self._wp_id_from_map(work_packages, outer_key)
             if key and target:
                 if key in targets and targets[key] != target:
                     msg = "Ambiguous Jira work package mapping"

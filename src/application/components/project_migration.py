@@ -67,7 +67,7 @@ from src import config
 from src.application.components.base_migration import BaseMigration, register_entity_types
 from src.config import logger
 from src.infrastructure.exceptions import QueryExecutionError
-from src.infrastructure.jira.jira_client import JiraClient
+from src.infrastructure.jira.jira_client import JiraClient, require_jira
 from src.infrastructure.openproject.openproject_client import (
     OpenProjectClient,
     escape_ruby_single_quoted,
@@ -296,7 +296,7 @@ class ProjectMigration(BaseMigration):
         for role in roles or []:
             try:
                 name = str(role.get("name", "")).strip().lower()
-                role_id = int(role.get("id"))
+                role_id = int(role["id"])
             except Exception:
                 continue
             if name:
@@ -334,7 +334,7 @@ class ProjectMigration(BaseMigration):
             return self._jira_project_detail_cache[jira_key]
 
         try:
-            detail = self.jira_client.jira.project(jira_key)
+            detail = require_jira(self.jira_client.jira).project(jira_key)
             self._jira_project_detail_cache[jira_key] = detail
             return detail
         except Exception as exc:

@@ -47,7 +47,7 @@ from src.application.components.base_migration import BaseMigration, register_en
 from src.application.components.security_level_projects_migration import LevelProjectError
 from src.config import logger
 from src.infrastructure.jira.issue_pagination import iter_issue_pages
-from src.infrastructure.jira.jira_client import JiraClient
+from src.infrastructure.jira.jira_client import JiraClient, require_jira
 from src.infrastructure.openproject.container_staging import private_container_directory
 from src.infrastructure.openproject.openproject_client import OpenProjectClient
 from src.models import ComponentResult, WorkPackageMappingEntry
@@ -220,7 +220,9 @@ class AttachmentsMigration(BaseMigration):  # noqa: D101
         fields = "attachment,security" if levels else "attachment"
 
         def fetch_page(offset: int, size: int) -> list[Issue]:
-            return self.jira_client.jira.search_issues(jql, startAt=offset, maxResults=size, fields=fields)
+            return require_jira(self.jira_client.jira).search_issues(
+                jql, startAt=offset, maxResults=size, fields=fields
+            )
 
         project_key = self._issue_project_key(jira_keys[0])
         requested = set(jira_keys)
@@ -543,7 +545,7 @@ class AttachmentsMigration(BaseMigration):  # noqa: D101
         return ops
 
     def _load(self, mapped: ComponentResult) -> ComponentResult:
-        ops: list[dict[str, Any]] = (mapped.data or {}).get("ops", []) if mapped.data else []
+        ops: list[dict[str, Any]] = self._data_dict(mapped).get("ops", [])
         if not ops:
             return ComponentResult(success=True, updated=0, data={"attachment_mapping": {}})
 
@@ -920,8 +922,11 @@ puts end_marker
         data = envelope.get("data") or {}
         if not isinstance(data, dict):
             return None
+        value = data.get("value")
+        if value is None:
+            return None
         try:
-            return int(data.get("value"))
+            return int(value)
         except TypeError, ValueError:
             return None
 
@@ -1044,7 +1049,7 @@ puts end_marker
         return (
             loaded.updated or 0,
             (loaded.failed or 0) + changed,
-            (loaded.data or {}).get("attachment_mapping", {}),
+            self._data_dict(loaded).get("attachment_mapping", {}),
         )
 
     def run(self) -> ComponentResult:
@@ -1298,7 +1303,7 @@ puts end_marker
 
         # Save attachment mapping for content migration phase
         if loaded.data and "attachment_mapping" in loaded.data:
-            self._save_attachment_mapping(loaded.data["attachment_mapping"])
+            self._save_attachment_mapping(self._data_dict(loaded)["attachment_mapping"])
 
         if loaded.success:
             self.logger.info("Attachment migration completed (updated=%s, failed=%s)", loaded.updated, loaded.failed)

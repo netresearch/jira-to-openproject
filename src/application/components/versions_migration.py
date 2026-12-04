@@ -112,6 +112,9 @@ class VersionsMigration(BaseMigration):  # noqa: D101
         copies: dict[str, dict[str, int]] = {}
         if not plan:
             return copies
+        if self._level is None:
+            msg = "A level plan exists only after run() resolved the level work packages"
+            raise RuntimeError(msg)
         copier = level_versions.LevelVersionCopies(self.op_client, self.mappings, self.jira_client.base_url, logger)
         for label, entry in plan.items():
             wanted: dict[str, set[level_versions.CopyAudience]] = {}
@@ -143,7 +146,7 @@ class VersionsMigration(BaseMigration):  # noqa: D101
         return updates
 
     def _map(self, extracted: ComponentResult) -> ComponentResult:
-        data = extracted.data or {}
+        data = self._data_dict(extracted)
         versions = dict(self.mappings.get_mapping("version") or {})
         indexed = {}
         changed = 0
@@ -165,7 +168,7 @@ class VersionsMigration(BaseMigration):  # noqa: D101
         )
 
     def _load(self, mapped: ComponentResult) -> ComponentResult:
-        data = mapped.data or {}
+        data = self._data_dict(mapped)
         version_map: dict[str, dict[str, int]] = data.get("version_map", {})
         issues: dict[str, Any] = data.get("issues", {})
         level_updates = self._level_assignments(data.get("level", {}), data.get("copies", {}))

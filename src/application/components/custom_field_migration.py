@@ -47,7 +47,7 @@ from src.application.components.list_field_options import GH_SPRINT_CUSTOM_TYPE,
 
 # Import RailsConsolePexpect to handle direct Rails console execution
 from src.display import ProgressTracker
-from src.infrastructure.jira.jira_client import JiraApiError, JiraAuthenticationError, JiraClient
+from src.infrastructure.jira.jira_client import JiraApiError, JiraAuthenticationError, JiraClient, require_jira
 from src.infrastructure.openproject.openproject_client import OpenProjectClient
 from src.infrastructure.openproject.rails_console_client import RailsConsoleClient
 from src.models import ComponentResult, MigrationError
@@ -185,7 +185,7 @@ class CustomFieldMigration(BaseMigration):
         try:
             # Get all fields from Jira
             try:
-                jira_fields = self.jira_client.jira.fields()
+                jira_fields = require_jira(self.jira_client.jira).fields()
             except (JiraAuthenticationError, JiraApiError) as auth_err:
                 # Auth errors must be fatal to avoid silent data loss
                 msg = f"Failed to fetch Jira fields due to authentication/API error: {auth_err}"

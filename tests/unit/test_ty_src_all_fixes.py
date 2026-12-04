@@ -10,7 +10,11 @@ class does not have fails, which plain ``MagicMock`` doubles hid.
 from types import MappingProxyType
 from unittest.mock import MagicMock, create_autospec
 
+import pytest
+
+from src.application.components.tempo_account_migration import TempoAccountMigration
 from src.infrastructure.jira.jira_client import JiraClient
+from src.infrastructure.openproject.openproject_client import OpenProjectError
 from src.infrastructure.openproject.rails_console_client import RailsConsoleClient
 from src.utils.enhanced_user_association_migrator import EnhancedUserAssociationMigrator
 from src.utils.markdown_converter import MarkdownConverter
@@ -146,3 +150,11 @@ def test_markdown_converter_keeps_the_callers_dict() -> None:
     user_mapping = {"alice": "alice"}
 
     assert MarkdownConverter(user_mapping=user_mapping).user_mapping is user_mapping
+
+
+def test_create_company_without_key_and_name_raises_openproject_error() -> None:
+    """An account with neither key nor name used to crash with AttributeError on None.lower()."""
+    migration = TempoAccountMigration(jira_client=MagicMock(), op_client=MagicMock())
+
+    with pytest.raises(OpenProjectError, match="neither a key nor a name"):
+        migration.create_company_in_openproject({"id": 5, "key": "", "name": None})

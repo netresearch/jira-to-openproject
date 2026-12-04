@@ -250,14 +250,15 @@ class TestAccountMigration(unittest.TestCase):
                     assert result["102"]["matched_by"] == "none"
 
     def test_create_account_custom_field(self) -> None:
-        migration = AccountMigration(MagicMock(), MagicMock())
-        migration.op_client.execute_json_query.return_value = {"id": 42}
+        op_client = MagicMock()
+        migration = AccountMigration(MagicMock(), op_client)
+        op_client.execute_json_query.return_value = {"id": 42}
         assert migration.create_account_custom_field() == 42
         assert migration.account_custom_field_id == 42
-        migration.op_client.execute_query.assert_not_called()
+        op_client.execute_query.assert_not_called()
 
         for invalid in ("console line 42", {}, {"id": False}, {"id": 0}):
-            migration.op_client.execute_json_query.return_value = invalid
+            op_client.execute_json_query.return_value = invalid
             with pytest.raises(MigrationError, match="no valid Tempo Account"):
                 migration.create_account_custom_field()
 
@@ -289,7 +290,7 @@ class TestAccountMigration(unittest.TestCase):
         mock_op_client = MagicMock()
 
         # Mock successful Rails execution
-        mock_op_client.execute_query.return_value = {"output": "42"}
+        mock_op_client.execute_json_query.return_value = 42
 
         # Initialize migration with mocked clients
         migration = AccountMigration(mock_jira_client, mock_op_client)
@@ -304,7 +305,7 @@ class TestAccountMigration(unittest.TestCase):
             assert result == 42
 
             # Capture the executed command
-            executed_command = mock_op_client.execute_query.call_args[0][0]
+            executed_command = mock_op_client.execute_json_query.call_args[0][0]
 
             # Verify malicious code is safely escaped within %q{} literals, not executed as raw Ruby
             # The patterns should appear within %q{} but not as executable Ruby code
@@ -343,7 +344,7 @@ class TestAccountMigration(unittest.TestCase):
         mock_op_client = MagicMock()
 
         # Mock successful Rails execution
-        mock_op_client.execute_query.return_value = {"output": "42"}
+        mock_op_client.execute_json_query.return_value = 42
 
         # Initialize migration with mocked clients
         migration = AccountMigration(mock_jira_client, mock_op_client)
@@ -361,7 +362,7 @@ class TestAccountMigration(unittest.TestCase):
             assert result == 42
 
             # Capture the executed command
-            executed_command = mock_op_client.execute_query.call_args[0][0]
+            executed_command = mock_op_client.execute_json_query.call_args[0][0]
 
             # Verify empty array is created safely
             assert "possible_values_array = []" in executed_command
@@ -398,7 +399,7 @@ class TestAccountMigration(unittest.TestCase):
         # Test with malicious string field_id
         with pytest.raises(Exception) as context:
             migration.associate_field_with_work_package_types(
-                "'; system('rm -rf /'); #",
+                "'; system('rm -rf /'); #",  # ty: ignore[invalid-argument-type]  # deliberately invalid input
             )
 
         assert "Invalid field_id provided" in str(context.value)
@@ -417,7 +418,7 @@ class TestAccountMigration(unittest.TestCase):
 
         # Test with None field_id
         with pytest.raises(Exception) as context:
-            migration.associate_field_with_work_package_types(None)
+            migration.associate_field_with_work_package_types(None)  # ty: ignore[invalid-argument-type]  # deliberately invalid input
 
         assert "Invalid field_id provided" in str(context.value)
 
@@ -436,7 +437,7 @@ class TestAccountMigration(unittest.TestCase):
         migration = AccountMigration(mock_jira_client, mock_op_client)
 
         # Test with string representation of valid integer
-        migration.associate_field_with_work_package_types("42")
+        migration.associate_field_with_work_package_types("42")  # ty: ignore[invalid-argument-type]  # string input is the case under test
 
         # Verify the command was executed with the converted integer
         executed_command = mock_op_client.execute_query.call_args[0][0]
@@ -449,7 +450,7 @@ class TestAccountMigration(unittest.TestCase):
         mock_op_client = MagicMock()
 
         # Mock successful Rails execution
-        mock_op_client.execute_query.return_value = {"output": "42"}
+        mock_op_client.execute_json_query.return_value = 42
 
         # Test accounts with comprehensive malicious patterns
         test_accounts = [
@@ -476,7 +477,7 @@ class TestAccountMigration(unittest.TestCase):
             assert result == 42
 
             # Capture the executed command
-            executed_command = mock_op_client.execute_query.call_args[0][0]
+            executed_command = mock_op_client.execute_json_query.call_args[0][0]
 
             # Verify dangerous patterns are not executed as code
             dangerous_patterns = [

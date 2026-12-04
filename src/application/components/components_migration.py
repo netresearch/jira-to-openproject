@@ -17,6 +17,7 @@ from src.application.components.issue_security import permits_unrestricted_resul
 from src.application.components.project_named_records import project_id
 from src.application.components.security_level_projects_migration import LevelProjectError
 from src.infrastructure.jira.issue_pagination import iter_issue_pages
+from src.infrastructure.jira.jira_client import require_jira
 from src.infrastructure.jira.jira_issue_service import fetch_issue_page_with_retry
 from src.infrastructure.openproject.component_assignments import apply_component_assignments
 from src.models import ComponentResult, WorkPackageMappingEntry
@@ -252,7 +253,9 @@ class ComponentsMigration(BaseMigration):
         refs = [ref for row in rows for ref in row["components"]]
         if not refs:
             return
-        catalogue = _component_refs([item.raw for item in self.jira_client.jira.project_components(key)], base)
+        catalogue = _component_refs(
+            [item.raw for item in require_jira(self.jira_client.jira).project_components(key)], base
+        )
         by_id = {ref["id"]: ref for ref in catalogue}
         if any(by_id.get(ref["id"]) != ref for ref in refs):
             msg = "Issue component differs from its Jira project catalogue"
@@ -261,7 +264,7 @@ class ComponentsMigration(BaseMigration):
     def _load(self, mapped: ComponentResult) -> ComponentResult:
         categories = dict(self.mappings.get_mapping("category") or {})
         updated = failed = 0
-        for project in (mapped.data or {}).values():
+        for project in self._data_dict(mapped).values():
             pid = str(project["project_id"])
             completed = 0
             for batch in batched(project["issues"], 100, strict=False):

@@ -350,7 +350,7 @@ class WorkPackageFieldHistoryMigration(BaseMigration):
     def _load(self, mapped: ComponentResult) -> ComponentResult:
         counts: Counter[str] = Counter(dict.fromkeys(_COUNTS, 0))
         counts.update(mapped.details or {})
-        projects = (mapped.data or {}).get("projects", {})
+        projects = self._data_dict(mapped).get("projects", {})
         if projects:
             self._write_projects(projects, counts)
         warnings = [f"{counts[name]} mapped work packages skipped: {name}" for name in _SKIPS if counts[name]]

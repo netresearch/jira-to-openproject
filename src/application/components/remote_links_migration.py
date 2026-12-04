@@ -30,7 +30,7 @@ class RemoteLinksMigration(LevelFieldsMigration):  # noqa: D101
         """``(title, url)`` pairs of an issue's ``remotelink`` answer; only http and https URLs."""
         pairs: list[tuple[str, str]] = []
         for link in remote_links:
-            target = link.get("object") if isinstance(link.get("object"), dict) else {}
+            target = obj if isinstance(obj := link.get("object"), dict) else {}
             url, title = target.get("url"), target.get("title")
             if not isinstance(url, str) or not url.strip().startswith(("http://", "https://")):
                 continue

@@ -895,7 +895,7 @@ class IssueTypeMigration(BaseMigration):
 
         return analysis
 
-    def _load_from_json(self, filename: Path, default: Any = None) -> Any:
+    def _load_from_json(self, filename: Path | str, default: Any = None) -> Any:
         """Load data from a JSON file in the data directory.
 
         Args:
@@ -1022,7 +1022,7 @@ class IssueTypeMigration(BaseMigration):
 
         # Convert provenance format to standard mapping format
         mapping: dict[str, Any] = {}
-        id_mapping: dict[int, int] = {}
+        id_mapping: dict[str, int] = {}
 
         for jira_type_id, prov_data in provenance_mappings.items():
             mapping[jira_type_id] = {
@@ -1034,7 +1034,8 @@ class IssueTypeMigration(BaseMigration):
                 "provenance_wp_id": prov_data.get("provenance_wp_id"),
             }
             if prov_data.get("openproject_id") and jira_type_id.isdigit():
-                id_mapping[int(jira_type_id)] = prov_data["openproject_id"]
+                # String keys: consumers look up str(type.id), and the JSON round trip yields strings too.
+                id_mapping[jira_type_id] = prov_data["openproject_id"]
 
         # Persist mappings
         config.mappings.set_mapping("issue_type", mapping)
@@ -1089,7 +1090,6 @@ class IssueTypeMigration(BaseMigration):
             results = ComponentResult(
                 success=True,
                 message="Issue types migrated successfully",
-                modified_files=["issue_type_mapping.json"],
             )
 
         return results

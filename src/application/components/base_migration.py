@@ -301,12 +301,32 @@ class BaseMigration:
         # Setup performance features for enhanced clients
         self._setup_performance_features()
 
+    @property
+    def op_client(self) -> OpenProjectClient:
+        """OpenProject client of this migration.
+
+        Raises:
+            RuntimeError: If no client was injected and constructing one failed
+                (``__init__`` then stores ``None`` so code paths that do not
+                need OpenProject, and tests, can still build the migration).
+
+        """
+        client = getattr(self, "_op_client", None)
+        if client is None:
+            msg = f"{type(self).__name__} has no OpenProject client: none was injected and constructing one failed"
+            raise RuntimeError(msg)
+        return client
+
+    @op_client.setter
+    def op_client(self, value: OpenProjectClient | None) -> None:
+        self._op_client = value
+
     def _setup_performance_features(self) -> None:
         """Set up performance features and shortcuts to enhanced client capabilities."""
         # Check if clients have enhanced features
         self.has_enhanced_jira = hasattr(self.jira_client, "performance_optimizer")
         self.has_enhanced_openproject = (
-            hasattr(self.op_client, "performance_optimizer") if self.op_client is not None else False
+            hasattr(self._op_client, "performance_optimizer") if self._op_client is not None else False
         )
 
         if self.has_enhanced_jira:
@@ -432,7 +452,7 @@ class BaseMigration:
             store = JsonStore(self.data_dir, getattr(self, "logger", None))
         return store
 
-    def _load_from_json(self, filename: Path, default: Any = None) -> Any:
+    def _load_from_json(self, filename: Path | str, default: Any = None) -> Any:
         """Load data from a JSON file in the data directory.
 
         Thin delegator over ``self.json_store`` so subclasses keep the existing
@@ -571,6 +591,32 @@ class BaseMigration:
         return entry_by_jira_key
 
     @staticmethod
+    def _data_dict(result: ComponentResult) -> dict[str, Any]:
+        """Return the dict payload of a phase result, ``{}`` when it is empty.
+
+        ``ComponentResult.data`` may also hold a list. The ETL phases that call this
+        always produce a dict, so a non-empty list means a phase was wired wrong.
+        """
+        data = result.data
+        if not data:
+            return {}
+        if not isinstance(data, dict):
+            msg = f"Expected a dict payload from the previous phase, got {type(data).__name__}"
+            raise TypeError(msg)
+        return data
+
+    @staticmethod
+    def _data_rows(result: ComponentResult) -> list[dict[str, Any]]:
+        """Return the list payload of a phase result, ``[]`` when it is empty."""
+        data = result.data
+        if not data:
+            return []
+        if not isinstance(data, list):
+            msg = f"Expected a list payload from the previous phase, got {type(data).__name__}"
+            raise TypeError(msg)
+        return data
+
+    @staticmethod
     def _issue_project_key(issue_key: str) -> str:
         """Extract the project key from a Jira issue key (e.g. 'PROJ-123' -> 'PROJ')."""
         try:
@@ -579,7 +625,7 @@ class BaseMigration:
             return str(issue_key)
 
     @staticmethod
-    def _resolve_wp_id(wp_map: dict[str, Any], key: str) -> int | None:
+    def _wp_id_from_map(wp_map: dict[str, Any], key: str) -> int | None:
         """Resolve OP work package ID from a mapping entry.
 
         Args:

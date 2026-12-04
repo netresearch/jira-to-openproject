@@ -185,8 +185,6 @@ class GroupMigration(BaseMigration):
         except Exception as exc:
             self.logger.exception("Group migration failed")
             return ComponentResult(
-                component="groups",
-                status="failed",
                 success=False,
                 message=f"Group migration failed: {exc}",
                 data={"error": str(exc)},
@@ -344,7 +342,7 @@ class GroupMigration(BaseMigration):
             return {"updated": 0, "errors": 0}
 
         roles = self.op_client.get_roles()
-        role_lookup = {str(r.get("name", "")).lower(): int(r.get("id")) for r in roles if r.get("id")}
+        role_lookup = {str(r.get("name", "")).lower(): int(rid) for r in roles if (rid := r.get("id"))}
 
         payload_by_pair: dict[tuple[str, int], set[int]] = defaultdict(set)
         for assignment in assignments:
