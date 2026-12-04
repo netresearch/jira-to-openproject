@@ -7,7 +7,7 @@
 - Streams progress over WebSockets and serves the HTML, CSS and JavaScript locally. Valkey is an optional metrics cache.
 
 ## Setup & environment
-- Ensure `uv sync --frozen` has installed FastAPI, redis, and frontend dependencies.
+- Ensure `uv sync --frozen --extra dev --extra test` has installed FastAPI, redis, and frontend dependencies.
 - The shared progress file is set with `J2O_DASHBOARD_PROGRESS_FILE`. The optional cache defaults to `localhost:6379`; override connection details before shipping (see `startup_event`).
 - Run locally via `uv run uvicorn src.dashboard.app:app --reload --host 0.0.0.0 --port 8001` after the main stack is up (`make dev`).
 

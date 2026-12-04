@@ -32,7 +32,7 @@
 ## Setup
 ```bash
 cp .env.example .env        # Configure credentials
-uv sync --frozen            # Install dependencies into .venv
+uv sync --frozen --extra dev --extra test  # Install dependencies, ty and pytest into .venv
 .venv/bin/pytest -x         # Verify setup
 ```
 Prerequisites: Python 3.14+, [uv](https://docs.astral.sh/uv/), Docker (for container tests), SSH access to the OpenProject host.
@@ -179,7 +179,7 @@ Cross-cutting modules are **intentionally outside** the contract and may be impo
 ## Quick start
 ```bash
 cp .env.example .env        # Configure credentials
-uv sync --frozen            # Install dependencies
+uv sync --frozen --extra dev --extra test  # Install dependencies, ty and pytest
 make dev-test               # Verify setup (run unit tests)
 make start-rails            # Start tmux Rails console
 j2o --help                  # Discover CLI commands

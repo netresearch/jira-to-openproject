@@ -164,7 +164,7 @@ type-check: ## Run type checking (ty) in the test image, which carries the dev a
 	DOCKER_UID=$$(id -u) DOCKER_GID=$$(id -g) docker compose --profile test build test
 	# The image sets PYTHONPATH=/app, which ty reads as an extra search path and which
 	# then reports 11 sibling imports in scripts/ that CI (uv run ty check) does not.
-	DOCKER_UID=$$(id -u) DOCKER_GID=$$(id -g) docker compose --profile test run --rm test env -u PYTHONPATH ty check --python /usr/local/bin/python
+	DOCKER_UID=$$(id -u) DOCKER_GID=$$(id -g) docker compose --profile test run --rm --no-deps test env -u PYTHONPATH ty check --python /usr/local/bin/python
 
 pre-commit: ## Run pre-commit hooks
 	docker compose exec app pre-commit run --all-files

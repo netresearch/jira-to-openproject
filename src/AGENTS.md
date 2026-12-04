@@ -11,7 +11,7 @@
 - `J2O_OPENPROJECT_SERVER`, `J2O_OPENPROJECT_USER`, and `J2O_OPENPROJECT_CONTAINER` must point at the SSH host/container used by the tmux-backed Rails console (`start_rails_tmux.py` honours them).
 - `J2O_FORCE_RAILS_RUNNER=1` bypasses tmux console and uses `rails runner` directly (useful when tmux is unavailable).
 - `J2O_SKIP_WATCHERS=1` skips watcher migration during content migration (for performance isolation).
-- Install dependencies with `uv sync --frozen`; container workflows rely on `docker compose --profile test …` targets in the root Makefile.
+- Install dependencies with `uv sync --frozen --extra dev --extra test` (the extras bring ty and pytest); container workflows rely on `docker compose --profile test …` targets in the root Makefile.
 - Configuration precedence: env var overrides → `.env.local` → `.env` → YAML defaults under `config/`.
 
 ## Build & tests (prefer file-scoped)
