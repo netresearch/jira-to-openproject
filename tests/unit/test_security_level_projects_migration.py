@@ -6,6 +6,7 @@
 import json
 import re
 from types import SimpleNamespace
+from typing import TYPE_CHECKING, Any, cast
 from unittest.mock import Mock
 
 import pytest
@@ -20,6 +21,9 @@ from src.application.components.security_level_projects_migration import (
 from src.infrastructure.exceptions import QueryExecutionError
 from src.migration import _build_component_factories
 from src.restricted_issues import ADMIN_REPORT_FORMAT, REPORT_FORMAT
+
+if TYPE_CHECKING:
+    from src.infrastructure.openproject.openproject_client import OpenProjectClient
 
 SHA = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 APP = {
@@ -50,7 +54,7 @@ class FakeOpenProject:
         values = json.loads(script.split("\n")[1])
         project = self.projects.get(values["identifier"])
         if "Project.new(" not in script:
-            state = {"found": True, **project} if project else {"found": False}
+            state: dict[str, Any] = {"found": True, **project} if project else {"found": False}
             if project:
                 # The Ruby check with the audience the component sent: who may already be a member.
                 allowed = set(values["audience"]["members"])
@@ -62,7 +66,9 @@ class FakeOpenProject:
                 state["parent_name"] = self.parents.get(values.get("parent_id"))
             return state
         if "Project.new(" in script and project is None:
-            public = re.search(r"public: (true|false)", script).group(1) == "true"
+            match = re.search(r"public: (true|false)", script)
+            assert match is not None, script
+            public = match.group(1) == "true"
             project = {"id": 100 + len(self.projects), "identifier": values["identifier"], "public": public}
             project |= {"parent_id": values["parent_id"], "members": 0}
             self.projects[values["identifier"]] = project
@@ -129,7 +135,7 @@ def run(monkeypatch, tmp_path):
         monkeypatch.setattr("src.config.mappings", mappings)
         monkeypatch.setattr("src.config.selected_jira_projects", lambda: list(selected))
         target = projects if isinstance(projects, FakeOpenProject) else FakeOpenProject(projects)
-        result = SecurityLevelProjectsMigration(jira_client=Mock(), op_client=target).run()
+        result = SecurityLevelProjectsMigration(jira_client=Mock(), op_client=cast("OpenProjectClient", target)).run()
         return SimpleNamespace(result=result, target=target, mapping=mappings.data["security_level_project_mapping"])
 
     return _run

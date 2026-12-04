@@ -27,8 +27,7 @@ if srvac:
 
     # Try to get issue count
     try:
-        issues = jira.search_issues("project = SRVAC", max_results=1)
-        total = issues.get("total", 0)
+        total = jira.get_issue_count("SRVAC")
         print(f"  Issues: {total}")
     except Exception as e:
         print(f"  Issues: Could not retrieve ({e})")

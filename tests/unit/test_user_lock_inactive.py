@@ -8,7 +8,7 @@ from __future__ import annotations
 import json
 import re
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -21,6 +21,11 @@ def _migration(tmp_path: Path) -> UserMigration:
     migration = UserMigration(jira_client=MagicMock(), op_client=MagicMock())
     migration.data_dir = tmp_path
     return migration
+
+
+def _op(migration: UserMigration) -> MagicMock:
+    """The OpenProject client mock ``_migration`` installed."""
+    return cast("MagicMock", migration.op_client)
 
 
 def _jira(key: str, *, active: bool) -> dict[str, Any]:
@@ -56,7 +61,7 @@ def test_inactive_jira_user_is_created_locked(tmp_path: Path) -> None:
     migration._jira_user_index = None
     migration.user_mapping = {"gone": _row("gone", None), "here": _row("here", None)}
     migration.op_users = []
-    op = migration.op_client
+    op = _op(migration)
     op.bulk_create_records.return_value = {
         "status": "success",
         "created": [{"index": 0, "id": 101}, {"index": 1, "id": 102}],
@@ -85,7 +90,7 @@ def test_create_missing_users_locks_users_from_earlier_runs(tmp_path: Path) -> N
     migration._jira_user_index = None
     migration.user_mapping = {"gone": _row("gone", 5)}
     migration.op_users = [{"id": 5, "login": "gone", "status": "active", "admin": False}]
-    op = migration.op_client
+    op = _op(migration)
     op.execute_query_to_json_file.return_value = {"locked": [5], "missing": [], "errors": []}
 
     with (
@@ -128,7 +133,7 @@ def test_rerun_locks_existing_user_whose_jira_account_is_inactive(tmp_path: Path
         {"id": 8, "login": "alias", "status": "active", "admin": False},
         {"id": 9, "login": "boss", "status": "active", "admin": True},
     ]
-    op = migration.op_client
+    op = _op(migration)
     op.execute_query_to_json_file.return_value = {"locked": [5], "missing": [], "errors": []}
 
     result = migration.lock_inactive_users()
@@ -148,7 +153,7 @@ def test_unconfirmed_lock_fails_the_run(tmp_path: Path) -> None:
     migration._jira_user_index = None
     migration.user_mapping = {"gone": _row("gone", 5)}
     migration.op_users = [{"id": 5, "login": "gone", "status": "active", "admin": False}]
-    migration.op_client.execute_query_to_json_file.return_value = {"locked": [], "missing": [], "errors": []}
+    _op(migration).execute_query_to_json_file.return_value = {"locked": [], "missing": [], "errors": []}
 
     with pytest.raises(MigrationError, match="5"):
         migration.lock_inactive_users()
@@ -167,7 +172,7 @@ def test_nothing_to_lock_sends_no_script(tmp_path: Path) -> None:
     ]
 
     assert migration.lock_inactive_users() == {"requested": 0, "locked": 0, "missing": 0, "skipped_admin": 0}
-    migration.op_client.execute_query_to_json_file.assert_not_called()
+    _op(migration).execute_query_to_json_file.assert_not_called()
 
 
 def _identity(key: str, name: str, email: str, *, active: bool | None) -> tuple[dict[str, Any], dict[str, Any]]:
@@ -192,7 +197,7 @@ def _created_statuses(tmp_path: Path, identities: list[tuple[str, str, str, bool
     migration._jira_user_index = None
     migration.user_mapping = {row["jira_key"]: row for _, row in pairs}
     migration.op_users = []
-    op = migration.op_client
+    op = _op(migration)
     op.bulk_create_records.return_value = {"status": "success", "created": [], "errors": []}
 
     with (
@@ -265,7 +270,7 @@ def test_admin_found_by_lock_script_is_skipped_not_unconfirmed(tmp_path: Path) -
         {"id": 5, "login": "gone", "status": "active", "admin": False},
         {"id": 6, "login": "promoted", "status": "active", "admin": False},
     ]
-    op = migration.op_client
+    op = _op(migration)
     op.execute_query_to_json_file.return_value = {"locked": [5], "missing": [], "admins": [6], "errors": []}
 
     result = migration.lock_inactive_users()

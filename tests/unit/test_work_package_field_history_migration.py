@@ -5,6 +5,7 @@
 
 import json
 from types import SimpleNamespace
+from typing import TYPE_CHECKING, cast
 from unittest.mock import Mock
 
 import pytest
@@ -17,6 +18,10 @@ from tests.unit.test_level_attachments import LIGHT as LEVEL_LIGHT
 from tests.unit.test_level_attachments import LIVE as LEVEL_LIVE
 from tests.unit.test_level_work_packages import SUB_PROJECT, level_issues
 from tests.unit.test_level_work_packages import setup as level_work_package_setup  # noqa: F401  (fixture)
+
+if TYPE_CHECKING:
+    from src.infrastructure.jira.jira_client import JiraClient
+    from src.infrastructure.openproject.openproject_client import OpenProjectClient
 
 pytestmark = pytest.mark.unit
 
@@ -101,7 +106,7 @@ def migration(monkeypatch):
     monkeypatch.setitem(config.migration_config, "history_approved_field_ids", [])
     jira = Mock(base_url="https://jira.example.org")
     jira.get_custom_fields.return_value = []
-    app = WorkPackageFieldHistoryMigration(jira_client=jira, op_client=FakeOpenProject())
+    app = WorkPackageFieldHistoryMigration(jira_client=jira, op_client=cast("OpenProjectClient", FakeOpenProject()))
     maps = {
         "project": {"APP": 7},
         "work_package": {str(100 + n): {"jira_key": f"APP-{n}", "openproject_id": 10 + n} for n in range(1, 10)},
@@ -470,7 +475,9 @@ def _level_run(
     mappings.set_mapping = lambda name, value: (writes.append(name), original(name, value))
     jira, op = _LevelJira(moved, omitted), _LevelOpenProject(live, SECOND_LIVE if second_level else None)
     op.values.update(stored or {})
-    migration = WorkPackageFieldHistoryMigration(jira_client=jira, op_client=op)
+    migration = WorkPackageFieldHistoryMigration(
+        jira_client=cast("JiraClient", jira), op_client=cast("OpenProjectClient", op)
+    )
     results = [migration.run() for _ in range(runs)]
     return SimpleNamespace(result=results[-1], results=results, jira=jira, op=op, writes=writes)
 

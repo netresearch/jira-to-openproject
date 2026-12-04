@@ -35,6 +35,7 @@ from src.application.components.status_migration import StatusMigration
 from src.display import configure_logging
 from src.infrastructure.jira.jira_client import JiraClient
 from src.infrastructure.openproject.openproject_client import OpenProjectClient
+from src.utils.entity_cache import EntityCache
 
 logger = configure_logging("INFO", None)
 
@@ -53,7 +54,7 @@ class CachePerformanceValidator:
                 "cache_hit_rate_threshold": 0.50,  # 50%
                 "api_reduction_min": 0.30,  # 30%
                 "api_reduction_max": 0.50,  # 50%
-                "memory_limit": BaseMigration.MAX_TOTAL_CACHE_SIZE,
+                "memory_limit": EntityCache.MAX_TOTAL,
             },
         }
         self.jira_client = None

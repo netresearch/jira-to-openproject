@@ -7,6 +7,7 @@ import base64
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
@@ -172,16 +173,18 @@ def verify_cutover(query, monkeypatch, tmp_path, capsys, kind):
         )
 
     mapping = {"100": {"jira_key": "DEMO-1", "openproject_id": wp}}
-    audit = {
+    audit: dict[str, Any] = {
         "directory": [{"jira_key": k, "op_id": v[0]} for k, v in zip(people, seed["users"], strict=True)],
         "inventory_file": {"jira": config["jira"], "project": "DEMO", "issues": {"100": list(bodies)}},
     }
     state = tmp_path / "frozen.sqlite"
+    unmapped_reader: dict[str, Any] = {**audit, "directory": audit["directory"][:-1]}
     with pytest.raises(ArchiveError, match="independently mapped"):
-        migrate(config, mapping, "DEMO", state, True, **{**audit, "directory": audit["directory"][:-1]})
+        migrate(config, mapping, "DEMO", state, True, **unmapped_reader)
     incomplete = {**audit["inventory_file"], "issues": {"100": ["1", "2"]}}
+    incomplete_inventory: dict[str, Any] = {**audit, "inventory_file": incomplete}
     with pytest.raises(ArchiveError, match="Independent comment inventory differs"):
-        migrate(config, mapping, "DEMO", state, True, **{**audit, "inventory_file": incomplete})
+        migrate(config, mapping, "DEMO", state, True, **incomplete_inventory)
     assert not attachments(Endpoint(config["openproject"], seed["users"][-1][1], jira=False), wp)
     for supplied_mapping in (mapping, None):
         assert migrate(config, supplied_mapping, "DEMO", state, True, **audit) == {

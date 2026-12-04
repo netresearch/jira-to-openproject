@@ -4,9 +4,10 @@
 """Tests for the project migration component."""
 
 import json
+import logging
 import unittest
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 from unittest.mock import MagicMock, Mock, mock_open, patch
 
 import pytest
@@ -262,7 +263,7 @@ class TestProjectMigration(unittest.TestCase):
         migration = ProjectMigration(MagicMock(), MagicMock())
         migration.project_account_mapping = {}
         # Make sure we can capture warnings
-        with self.assertLogs(config.logger.name, level="DEBUG") as cm:
+        with self.assertLogs(cast("logging.Logger", config.logger).name, level="DEBUG") as cm:
             parent = migration.find_parent_company_for_project({"key": "UNKNOWN"})
         assert parent is None
         # Should log a debug about missing account mapping
@@ -363,7 +364,7 @@ class TestProjectMigration(unittest.TestCase):
         for invalid_input in invalid_inputs:
             with self.subTest(input_value=invalid_input):
                 with pytest.raises(ValueError) as cm:
-                    migration._get_existing_project_details(invalid_input)
+                    migration._get_existing_project_details(invalid_input)  # ty: ignore[invalid-argument-type]  # deliberately invalid input
 
                 # Should raise ValueError with appropriate message
                 assert "Identifier must be a string" in str(cm.value)
@@ -787,20 +788,21 @@ def test_assign_project_lead_happy_path(mock_logger: MagicMock) -> None:
     (``Jira Project Lead Display``).
     """
     migration = ProjectMigration.__new__(ProjectMigration)
-    migration.op_client = MagicMock()
+    op_client = MagicMock()
+    migration.op_client = op_client
     migration._extract_jira_lead = Mock(return_value=("sebastian", "Sebastian Mendel"))
     migration._lookup_op_user_id = Mock(return_value=42)
     migration._get_role_id = Mock(side_effect=lambda name: 7 if name == "project admin" else None)
 
     migration._assign_project_lead(303202, {"key": "SRVAC"})
 
-    migration.op_client.assign_user_roles.assert_called_once_with(
+    op_client.assign_user_roles.assert_called_once_with(
         project_id=303202,
         user_id=42,
         role_ids=[7],
     )
-    assert migration.op_client.upsert_project_attribute.call_count == 2
-    calls = migration.op_client.upsert_project_attribute.call_args_list
+    assert op_client.upsert_project_attribute.call_count == 2
+    calls = op_client.upsert_project_attribute.call_args_list
     assert calls[0].kwargs == {
         "project_id": 303202,
         "name": PROJECT_LEAD_CF_NAME,
@@ -821,16 +823,17 @@ def test_assign_project_lead_missing_user_mapping(mock_logger: MagicMock) -> Non
     downstream provenance.
     """
     migration = ProjectMigration.__new__(ProjectMigration)
-    migration.op_client = MagicMock()
+    op_client = MagicMock()
+    migration.op_client = op_client
     migration._extract_jira_lead = Mock(return_value=("ghost.user", "Ghost"))
     migration._lookup_op_user_id = Mock(return_value=None)
     migration._get_role_id = Mock(return_value=7)
 
     migration._assign_project_lead(1, {"key": "SRVAC"})
 
-    migration.op_client.assign_user_roles.assert_not_called()
-    assert migration.op_client.upsert_project_attribute.call_count == 2
-    calls = migration.op_client.upsert_project_attribute.call_args_list
+    op_client.assign_user_roles.assert_not_called()
+    assert op_client.upsert_project_attribute.call_count == 2
+    calls = op_client.upsert_project_attribute.call_args_list
     # Primary attribute records the login as a string fallback (no mapping)
     assert calls[0].kwargs["field_format"] == "string"
     assert "ghost.user" in calls[0].kwargs["value"]
@@ -846,23 +849,24 @@ def test_assign_project_lead_role_fallback_and_error_logging(
 ) -> None:
     """Fallback to member role and log errors while still persisting provenance."""
     migration = ProjectMigration.__new__(ProjectMigration)
-    migration.op_client = MagicMock()
+    op_client = MagicMock()
+    migration.op_client = op_client
     migration._extract_jira_lead = Mock(return_value=("tappert", None))
     migration._lookup_op_user_id = Mock(return_value=24)
     migration._get_role_id = Mock(side_effect=[None, 5])
-    migration.op_client.assign_user_roles.return_value = {
+    op_client.assign_user_roles.return_value = {
         "success": False,
         "error": "role missing",
     }
 
     migration._assign_project_lead(99, {"key": "SRVAC"})
 
-    migration.op_client.assign_user_roles.assert_called_once_with(
+    op_client.assign_user_roles.assert_called_once_with(
         project_id=99,
         user_id=24,
         role_ids=[5],
     )
-    migration.op_client.upsert_project_attribute.assert_called_once_with(
+    op_client.upsert_project_attribute.assert_called_once_with(
         project_id=99,
         name=PROJECT_LEAD_CF_NAME,
         value="24",

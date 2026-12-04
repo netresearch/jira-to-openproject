@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from pathlib import Path
 from types import SimpleNamespace
+from typing import TYPE_CHECKING, cast
 from unittest.mock import MagicMock
 
 import pytest
@@ -20,6 +21,10 @@ from src.infrastructure.jira import jira_issue_service
 from src.infrastructure.jira.jira_client import JiraApiError
 from src.infrastructure.jira.jira_issue_service import JiraIssueService
 from tests.unit.test_work_package_content_comment_idempotency import _build_mig
+
+if TYPE_CHECKING:
+    from src.infrastructure.jira.jira_client import JiraClient
+    from src.infrastructure.openproject.openproject_client import OpenProjectClient
 
 
 class _HttpError(Exception):
@@ -44,7 +49,7 @@ class _Jira:
 
 
 def _service(jira: _Jira) -> JiraIssueService:
-    return JiraIssueService(SimpleNamespace(jira=jira))  # type: ignore[arg-type]
+    return JiraIssueService(cast("JiraClient", SimpleNamespace(jira=jira)))
 
 
 def _watcher_list(*names: str) -> object:
@@ -202,7 +207,7 @@ class _FailingFor:
 
 def _watcher_step(tmp_path: Path, cache: str) -> tuple[WatcherMigration, _Op]:
     op = _Op()
-    step = WatcherMigration(jira_client=_FailingFor("J2"), op_client=op)  # type: ignore[arg-type]
+    step = WatcherMigration(jira_client=cast("JiraClient", _FailingFor("J2")), op_client=cast("OpenProjectClient", op))
     data = tmp_path / "data"
     data.mkdir()
     (data / "jira_issues_cache.json").write_text(cache)

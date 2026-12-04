@@ -6,8 +6,14 @@ import os
 import re
 import shutil
 from pathlib import Path
+from typing import TYPE_CHECKING, cast
 
 from src.infrastructure.openproject.openproject_client import OpenProjectClient
+
+if TYPE_CHECKING:
+    from src.infrastructure.openproject.docker_client import DockerClient
+    from src.infrastructure.openproject.rails_console_client import RailsConsoleClient
+    from src.infrastructure.openproject.ssh_client import SSHClient
 
 
 class FakeRailsConsoleClient:
@@ -78,9 +84,9 @@ def make_client(tmp_path: Path) -> OpenProjectClient:
         container_name="test-container",
         ssh_host="localhost",
         ssh_user="tester",
-        ssh_client=FakeSSHClient(),
-        docker_client=FakeDockerClient(tmp_path),
-        rails_client=FakeRailsConsoleClient(),
+        ssh_client=cast("SSHClient", FakeSSHClient()),
+        docker_client=cast("DockerClient", FakeDockerClient(tmp_path)),
+        rails_client=cast("RailsConsoleClient", FakeRailsConsoleClient()),
     )
     return client
 
@@ -111,6 +117,7 @@ def test_batch_create_time_entries_file_based(tmp_path: Path) -> None:
     assert result["results"][0]["success"] is True
 
     # Verify our runner script included logged_by assignment
-    rails = client.rails_client  # type: ignore[attr-defined]
-    assert hasattr(rails, "last_script")
+    rails = client.rails_client
+    assert isinstance(rails, FakeRailsConsoleClient)
+    assert rails.last_script is not None
     assert "logged_by_id" in rails.last_script

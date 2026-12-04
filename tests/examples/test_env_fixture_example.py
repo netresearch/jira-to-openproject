@@ -30,7 +30,7 @@ def test_example_with_environment_override(test_env: dict[str, str]) -> None:
 
     # Create a simple config loader that directly reads environment vars
     class TestConfigLoader:
-        def get_config_value(self, var_name: str) -> str:
+        def get_config_value(self, var_name: str) -> str | None:
             return os.environ.get(var_name)
 
     # Create an instance of our test config loader

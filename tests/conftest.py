@@ -10,7 +10,7 @@ import tempfile
 import types
 from collections.abc import Generator
 from pathlib import Path
-from typing import cast
+from typing import TYPE_CHECKING, cast
 from unittest.mock import MagicMock
 
 import pytest
@@ -25,8 +25,8 @@ if "jira" not in sys.modules:
     class _CTestIssue:
         pass
 
-    jira_module.JIRA = _CTestJIRA
-    jira_module.Issue = _CTestIssue
+    jira_module.JIRA = _CTestJIRA  # ty: ignore[missing-attribute]  # fake module injected into sys.modules
+    jira_module.Issue = _CTestIssue  # ty: ignore[missing-attribute]  # fake module injected into sys.modules
     exceptions_module = types.ModuleType("jira.exceptions")
 
     class _CTestJIRAError(Exception):
@@ -36,8 +36,8 @@ if "jira" not in sys.modules:
             self.status_code = status_code
             self.url = url
 
-    exceptions_module.JIRAError = _CTestJIRAError
-    jira_module.exceptions = exceptions_module
+    exceptions_module.JIRAError = _CTestJIRAError  # ty: ignore[missing-attribute]  # fake module injected into sys.modules
+    jira_module.exceptions = exceptions_module  # ty: ignore[missing-attribute]  # fake module injected into sys.modules
     sys.modules["jira"] = jira_module
     sys.modules["jira.exceptions"] = exceptions_module
 
@@ -61,21 +61,22 @@ try:  # pragma: no cover - exercised via import path, not logic
     from src.infrastructure.openproject.rails_console_client import RailsConsoleClient
     from src.infrastructure.openproject.ssh_client import SSHClient
 except ModuleNotFoundError:  # lightweight stubs for unit-only runs
+    if not TYPE_CHECKING:  # the real classes above are the static types
 
-    class DockerClient:  # type: ignore[no-redef]
-        pass
+        class DockerClient:
+            pass
 
-    class JiraClient:  # type: ignore[no-redef]
-        pass
+        class JiraClient:
+            pass
 
-    class OpenProjectClient:  # type: ignore[no-redef]
-        pass
+        class OpenProjectClient:
+            pass
 
-    class RailsConsoleClient:  # type: ignore[no-redef]
-        pass
+        class RailsConsoleClient:
+            pass
 
-    class SSHClient:  # type: ignore[no-redef]
-        pass
+        class SSHClient:
+            pass
 
 
 def pytest_configure(config: Config) -> None:
@@ -108,7 +109,7 @@ def _env_flag(name: str, default: bool = False) -> bool:
     return val in {"1", "true", "yes", "on"}
 
 
-def pytest_collection_modifyitems(config: Config, items: list[pytest.Item]) -> None:  # type: ignore[name-defined]
+def pytest_collection_modifyitems(config: Config, items: list[pytest.Item]) -> None:
     """Apply default skipping for non-unit and external-resource tests.
 
     - Integration/functional/end_to_end tests are skipped by default unless

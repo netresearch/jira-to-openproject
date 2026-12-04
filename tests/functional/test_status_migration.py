@@ -270,8 +270,9 @@ def test_unconfirmed_status_is_reported_and_successful_ids_are_retained(monkeypa
     migration.op_statuses = [{"id": 80, "name": "Done"}]
     migration.status_mapping = {"1": 80}
     migration.mappings = MagicMock()
-    migration.op_client = MagicMock()
-    migration.op_client.execute_script_with_data.return_value = {"data": {}}
+    op_client = MagicMock()
+    migration.op_client = op_client
+    op_client.execute_script_with_data.return_value = {"data": {}}
     monkeypatch.setattr(config, "mappings", migration.mappings)
     monkeypatch.setitem(config.migration_config, "dry_run", False)
     result = migration.migrate_statuses()

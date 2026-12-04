@@ -49,10 +49,10 @@ def test_users_zero_created_gating(mock_jira: MagicMock, mock_op: MagicMock) -> 
 def test_custom_fields_zero_created_gating(mock_jira: MagicMock, mock_op: MagicMock) -> None:
     mig = CustomFieldMigration(jira_client=mock_jira.return_value, op_client=mock_op.return_value)
     # Force a scenario where Jira has fields but migration creates none
-    mig.extract_jira_custom_fields = lambda: [{"id": "1", "name": "CF1"}]  # type: ignore[attr-defined]
-    mig.extract_openproject_custom_fields = list  # type: ignore[attr-defined]
-    mig.create_custom_field_mapping = lambda: {"1": {"jira": "CF1"}}  # type: ignore[attr-defined]
-    mig.migrate_custom_fields = lambda: False  # indicates failure/no creations  # type: ignore[attr-defined]
+    mig.extract_jira_custom_fields = lambda: [{"id": "1", "name": "CF1"}]
+    mig.extract_openproject_custom_fields = list
+    mig.create_custom_field_mapping = lambda: {"1": {"jira": "CF1"}}
+    mig.migrate_custom_fields = lambda: False  # indicates failure/no creations
     result = mig.run()
     assert result.success is False
 
@@ -63,10 +63,10 @@ def test_custom_fields_zero_created_gating(mock_jira: MagicMock, mock_op: MagicM
 def test_statuses_zero_created_gating(mock_jira: MagicMock, mock_op: MagicMock) -> None:
     mig = StatusMigration(jira_client=mock_jira.return_value, op_client=mock_op.return_value)
     # Force statuses present but mapping leads to zero updates/creations
-    mig.extract_jira_statuses = lambda: [{"id": "1", "name": "Open"}]  # type: ignore[attr-defined]
-    mig.extract_status_categories = list  # type: ignore[attr-defined]
-    mig.get_openproject_statuses = list  # type: ignore[attr-defined]
-    mig.create_status_mapping = lambda: {"1": {"openproject_id": None}}  # type: ignore[attr-defined]
+    mig.extract_jira_statuses = lambda: [{"id": "1", "name": "Open"}]
+    mig.extract_status_categories = list
+    mig.get_openproject_statuses = list
+    mig.create_status_mapping = lambda: {"1": {"openproject_id": None}}
     # run() currently returns success when mapping proceeds; expect gating later
     result = mig.run()
     assert result.success is False

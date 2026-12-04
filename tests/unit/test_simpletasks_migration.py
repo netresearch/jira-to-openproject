@@ -4,6 +4,7 @@
 import base64
 import json
 from types import SimpleNamespace
+from typing import TYPE_CHECKING, cast
 from unittest.mock import Mock
 
 import pytest
@@ -17,6 +18,10 @@ from tests.unit.test_level_attachments import LIGHT as LEVEL_LIGHT
 from tests.unit.test_level_attachments import LIVE as LEVEL_LIVE
 from tests.unit.test_level_work_packages import SUB_PROJECT, level_issues
 from tests.unit.test_level_work_packages import setup as level_work_package_setup  # noqa: F401  (fixture)
+
+if TYPE_CHECKING:
+    from src.infrastructure.jira.jira_client import JiraClient
+    from src.infrastructure.openproject.openproject_client import OpenProjectClient
 
 
 def _render(identifier="42", key="J-1", checked=True):
@@ -74,8 +79,11 @@ def test_issue_property_only_falls_back_on_missing():
     client._make_request.assert_called_with("/rest/api/2/issue/J-1/properties/example%2Fkey")
     client._make_request.side_effect = JiraResourceNotFoundError("missing")
     assert fields.get_issue_property("J-1", "example") is None
-    sdk_error = Exception("missing")
-    sdk_error.status_code = 404
+
+    class SdkError(Exception):
+        status_code = 404
+
+    sdk_error = SdkError("missing")
     wrapped = JiraApiError("upstream request failed")
     wrapped.__cause__ = sdk_error
     client._make_request.side_effect = wrapped
@@ -396,7 +404,7 @@ def _level_run(
     mappings.set_mapping = lambda name, value: (writes.append(name), original(name, value))
     jira = _LevelJira(moved, reread_moved, addon, omitted)
     op = _LevelOpenProject(live, SECOND_LIVE if second_level else None)
-    migration = SimpleTasksMigration(jira_client=jira, op_client=op)
+    migration = SimpleTasksMigration(jira_client=cast("JiraClient", jira), op_client=cast("OpenProjectClient", op))
     results = [migration.run() for _ in range(runs)]
     return SimpleNamespace(result=results[-1], results=results, jira=jira, op=op, writes=writes)
 

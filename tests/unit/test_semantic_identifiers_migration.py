@@ -4,6 +4,7 @@
 """Jira keys become semantic work package identifiers; refusals are never overwritten (ADR-011)."""
 
 from types import SimpleNamespace
+from typing import TYPE_CHECKING, cast
 from unittest.mock import Mock
 
 import pytest
@@ -12,6 +13,9 @@ from src.application.components import level_issues
 from src.application.components import semantic_identifiers_migration as module
 from src.application.components.semantic_identifiers_migration import SemanticIdentifiersMigration
 from src.migration import _invoke_component
+
+if TYPE_CHECKING:
+    from src.infrastructure.openproject.openproject_client import OpenProjectClient
 
 pytestmark = pytest.mark.unit
 
@@ -65,7 +69,7 @@ def migration(monkeypatch):
     monkeypatch.setitem(config.jira_config, "projects", ["APP"])
     monkeypatch.setitem(config.migration_config, module.SWITCH, True)
     monkeypatch.setitem(config.migration_config, level_issues.SWITCH, False)
-    app = SemanticIdentifiersMigration(jira_client=Mock(), op_client=FakeOpenProject())
+    app = SemanticIdentifiersMigration(jira_client=Mock(), op_client=cast("OpenProjectClient", FakeOpenProject()))
     maps = {
         "project": {"APP": 7},
         "work_package": {str(100 + n): {"jira_key": f"APP-{n}", "openproject_id": 10 + n} for n in (1, 2)},

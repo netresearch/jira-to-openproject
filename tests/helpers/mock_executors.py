@@ -66,7 +66,7 @@ def patch_thread_pool_executor():
     def mock_executor(*args, **kwargs):
         return MockThreadPoolExecutor(*args, **kwargs)
 
-    concurrent.futures.ThreadPoolExecutor = mock_executor
+    concurrent.futures.ThreadPoolExecutor = mock_executor  # ty: ignore[invalid-assignment]  # deliberate module monkeypatch
     return original_executor
 
 

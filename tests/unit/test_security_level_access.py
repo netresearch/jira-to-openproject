@@ -5,6 +5,7 @@
 
 import json
 from types import SimpleNamespace
+from typing import TYPE_CHECKING, cast
 from unittest.mock import Mock
 
 import pytest
@@ -14,6 +15,9 @@ from src.application.components.security_level_access_migration import SecurityL
 from src.restricted_issues import READERS_FORMAT
 from tests.unit.test_level_work_packages import LEVELS, SHA, level_issues, row
 from tests.unit.test_level_work_packages import setup as level_work_package_setup  # noqa: F401  (fixture)
+
+if TYPE_CHECKING:
+    from src.infrastructure.openproject.openproject_client import OpenProjectClient
 
 READER, MEMBER, VIEWER = 4, 3, 8
 ARCHIVED = [
@@ -91,7 +95,7 @@ def grant(level_work_package_setup, tmp_path):  # noqa: F811 (the imported fixtu
             level_issues()[startAt : startAt + maxResults] if jql == LEVELS else pytest.fail(jql)
         )
         op = op or FakeRails()
-        component = SecurityLevelAccessMigration(jira_client=jira, op_client=op)
+        component = SecurityLevelAccessMigration(jira_client=jira, op_client=cast("OpenProjectClient", op))
         results = [component.run() for _ in range(runs)]
         return SimpleNamespace(result=results[-1], results=results, op=op, jira=jira, component=component)
 
@@ -214,7 +218,8 @@ def test_the_component_runner_reaches_the_grant(grant):
     outcome = grant()
     op = FakeRails()
     result = _invoke_component(
-        "security_level_access", SecurityLevelAccessMigration(jira_client=outcome.jira, op_client=op)
+        "security_level_access",
+        SecurityLevelAccessMigration(jira_client=outcome.jira, op_client=cast("OpenProjectClient", op)),
     )
     assert result.success, result.message
     assert len(op.writes) == 1

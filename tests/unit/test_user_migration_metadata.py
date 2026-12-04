@@ -34,7 +34,8 @@ def test_get_user_origin_cf_ids_ensures_fields(logger_stub):
     """Retain populated legacy fields and ensure each new origin field once."""
     instance = UserMigration.__new__(UserMigration)
     instance.logger = logger_stub
-    instance.op_client = MagicMock()
+    op = MagicMock()
+    instance.op_client = op
     instance._origin_cf_id_map = None
 
     ensured = [
@@ -43,7 +44,7 @@ def test_get_user_origin_cf_ids_ensures_fields(logger_stub):
         {"id": 13},
         {"id": 14},
     ]
-    instance.op_client.ensure_custom_field.side_effect = ensured
+    op.ensure_custom_field.side_effect = ensured
 
     ids = instance._get_user_origin_cf_ids()
 
@@ -53,22 +54,23 @@ def test_get_user_origin_cf_ids_ensures_fields(logger_stub):
         "J2O User Key": 13,
         "J2O External URL": 14,
     }
-    instance.op_client.remove_custom_field.assert_not_called()
-    assert instance.op_client.ensure_custom_field.call_count == 4
+    op.remove_custom_field.assert_not_called()
+    assert op.ensure_custom_field.call_count == 4
 
     # Second call should use the cached value without calling the client again
-    instance.op_client.ensure_custom_field.reset_mock()
+    op.ensure_custom_field.reset_mock()
     cached = instance._get_user_origin_cf_ids()
     assert cached is ids
-    instance.op_client.ensure_custom_field.assert_not_called()
+    op.ensure_custom_field.assert_not_called()
 
 
 def test_missing_origin_field_can_be_retried(logger_stub):
     migration = UserMigration.__new__(UserMigration)
     migration.logger = logger_stub
-    migration.op_client = MagicMock()
+    op = MagicMock()
+    migration.op_client = op
     migration._origin_cf_id_map = None
-    migration.op_client.ensure_custom_field.side_effect = [
+    op.ensure_custom_field.side_effect = [
         {"id": 1},
         {"id": 2},
         ConnectionError("unavailable"),
@@ -145,6 +147,7 @@ def test_prepare_avatar_job_uses_cache(logger_stub):
         meta={"avatar_url": "https://example/avatar.png", "user_key": "key1"},
     )
 
+    assert job is not None
     assert job["jira_key"] == "key1"
     assert job["openproject_id"] == 42
     assert job["cache"] == {"digest": "abc"}
@@ -286,6 +289,7 @@ def test_discover_users_top_level_list_not_dict_returns_empty(logger_stub, tmp_p
 def test_extract_jira_users_synthesizes_key_for_discovered_users(
     logger_stub,
     tmp_path,
+    monkeypatch,
 ):
     """Discovered users must have a ``key`` field after the merge.
 
@@ -305,7 +309,7 @@ def test_extract_jira_users_synthesizes_key_for_discovered_users(
     instance.jira_client.get_users.return_value = [
         {"key": "directory-user", "name": "directory-user"},
     ]
-    instance._save_to_json = lambda *args, **kwargs: None
+    monkeypatch.setattr(instance, "_save_to_json", lambda *args, **kwargs: None)
 
     cache_file = tmp_path / "jira_issues_cache.json"
     cache_file.write_text(
@@ -339,7 +343,7 @@ def test_extract_jira_users_synthesizes_key_for_discovered_users(
     assert keys_by_name["server-user"] == "server-user"
 
 
-def test_extract_jira_users_runs_discovery_on_cache_hit(logger_stub, tmp_path):
+def test_extract_jira_users_runs_discovery_on_cache_hit(logger_stub, tmp_path, monkeypatch):
     """Discovery runs EVEN when ``self.jira_users`` is already populated.
 
     Caught by the Copilot review of PR #196: the original
@@ -355,7 +359,7 @@ def test_extract_jira_users_runs_discovery_on_cache_hit(logger_stub, tmp_path):
     # Pre-populated (mimics re-run with cached users in memory).
     instance.jira_users = [{"key": "existing", "name": "existing"}]
     instance.jira_client = MagicMock()
-    instance._save_to_json = lambda *args, **kwargs: None
+    monkeypatch.setattr(instance, "_save_to_json", lambda *args, **kwargs: None)
 
     cache_file = tmp_path / "jira_issues_cache.json"
     cache_file.write_text(

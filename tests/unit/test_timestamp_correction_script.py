@@ -4,18 +4,13 @@
 
 """Unit tests for the timestamp correction script."""
 
-import sys
 from datetime import UTC, datetime
-from pathlib import Path
 from unittest.mock import Mock, patch
 from zoneinfo import ZoneInfo
 
 import pytest
 
-# Add scripts directory to path for imports
-sys.path.insert(0, str(Path(__file__).parent.parent.parent / "scripts"))
-
-from fix_timestamp_timezones import TimestampCorrectionScript
+from scripts.fix_timestamp_timezones import TimestampCorrectionScript
 
 
 class TestTimestampCorrectionScript:
@@ -77,9 +72,9 @@ class TestTimestampCorrectionScript:
         }
 
         with (
-            patch("fix_timestamp_timezones.JiraClient", return_value=jira_client),
-            patch("fix_timestamp_timezones.OpenProjectClient", return_value=op_client),
-            patch("fix_timestamp_timezones.config") as mock_config,
+            patch("scripts.fix_timestamp_timezones.JiraClient", return_value=jira_client),
+            patch("scripts.fix_timestamp_timezones.OpenProjectClient", return_value=op_client),
+            patch("scripts.fix_timestamp_timezones.config") as mock_config,
         ):
             mock_config.logger = Mock()
 
@@ -98,9 +93,9 @@ class TestTimestampCorrectionScript:
         }
 
         with (
-            patch("fix_timestamp_timezones.JiraClient", return_value=jira_client),
-            patch("fix_timestamp_timezones.OpenProjectClient", return_value=op_client),
-            patch("fix_timestamp_timezones.config") as mock_config,
+            patch("scripts.fix_timestamp_timezones.JiraClient", return_value=jira_client),
+            patch("scripts.fix_timestamp_timezones.OpenProjectClient", return_value=op_client),
+            patch("scripts.fix_timestamp_timezones.config") as mock_config,
         ):
             mock_config.logger = Mock()
 
@@ -120,9 +115,9 @@ class TestTimestampCorrectionScript:
         }
 
         with (
-            patch("fix_timestamp_timezones.JiraClient", return_value=jira_client),
-            patch("fix_timestamp_timezones.OpenProjectClient", return_value=op_client),
-            patch("fix_timestamp_timezones.config") as mock_config,
+            patch("scripts.fix_timestamp_timezones.JiraClient", return_value=jira_client),
+            patch("scripts.fix_timestamp_timezones.OpenProjectClient", return_value=op_client),
+            patch("scripts.fix_timestamp_timezones.config") as mock_config,
         ):
             mock_config.logger = Mock()
 

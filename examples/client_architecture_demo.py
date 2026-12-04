@@ -13,6 +13,7 @@ This script demonstrates the layered client architecture with proper dependency 
 Run this script with appropriate configuration to see how the components work together.
 """
 
+import logging
 import shlex
 import tempfile
 import traceback
@@ -27,6 +28,14 @@ from src.infrastructure.openproject.rails_console_client import RailsConsoleClie
 from src.infrastructure.openproject.ssh_client import SSHClient
 
 
+def _required(value: object, name: str) -> str:
+    """Return a configured OpenProject value or stop with an actionable message."""
+    if not value:
+        msg = f"OpenProject configuration value {name!r} is not set"
+        raise SystemExit(msg)
+    return str(value)
+
+
 def demo_each_client_independently() -> None:
     """Demonstrate each client layer independently, showing how they can be used directly."""
     print("=" * 80)
@@ -34,9 +43,9 @@ def demo_each_client_independently() -> None:
     print("=" * 80)
 
     # Load configuration
-    ssh_host = config.openproject_config.get("server")
+    ssh_host = _required(config.openproject_config.get("server"), "server")
     ssh_user = config.openproject_config.get("user")
-    container_name = config.openproject_config.get("container")
+    container_name = _required(config.openproject_config.get("container"), "container")
     tmux_session = config.openproject_config.get("tmux_session_name", "rails_console")
 
     # 1. SSHClient (Foundation Layer)
@@ -138,9 +147,14 @@ def demo_file_transfer() -> None:
     print("=" * 80)
 
     ssh_client = SSHClient(
-        host=config.openproject_config.get("server"), user=config.openproject_config.get("user"), retry_count=3
+        host=_required(config.openproject_config.get("server"), "server"),
+        user=config.openproject_config.get("user"),
+        retry_count=3,
     )
-    docker_client = DockerClient(container_name=config.openproject_config.get("container"), ssh_client=ssh_client)
+    docker_client = DockerClient(
+        container_name=_required(config.openproject_config.get("container"), "container"),
+        ssh_client=ssh_client,
+    )
     with tempfile.TemporaryDirectory() as directory, ExitStack() as cleanup:
         local_file = Path(directory) / "transfer.txt"
         local_file.write_text("File transfer demonstration.", encoding="utf-8")
@@ -156,7 +170,7 @@ def main() -> None:
     print("CLIENT ARCHITECTURE DEMONSTRATION")
     print("-" * 40)
 
-    config.log_level = "info"  # Reduce log noise for demo
+    logging.getLogger("migration").setLevel(logging.INFO)  # Reduce log noise for demo
 
     try:
         # Demo each client independently

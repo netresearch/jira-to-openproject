@@ -69,6 +69,7 @@ def test_noop_replay_allows_updates_and_pending_replay_preserves_existing_journa
     work_packages = OpenProjectWorkPackageService(client)
     for operations in (None, []):
         result = work_packages.update_work_package(key, {"_rails_operations": operations, "subject": "Fixture subject"})
+        assert result is not None
         assert result["status"] == "updated", result
     before = query(f"WorkPackage.find({key}).journals.order(:id).pluck(:id, :version, :notes)")
     assert before

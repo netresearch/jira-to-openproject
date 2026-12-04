@@ -10,10 +10,14 @@ import sqlite3
 from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
+from typing import TYPE_CHECKING, cast
 
 import pytest
 
 from src.application.components.work_package_migration import WorkPackageMigration
+
+if TYPE_CHECKING:
+    from src.display import ExtendedLogger
 
 pytestmark = pytest.mark.unit
 
@@ -21,13 +25,16 @@ pytestmark = pytest.mark.unit
 @pytest.fixture
 def migration(tmp_path: Path) -> WorkPackageMigration:
     instance = WorkPackageMigration.__new__(WorkPackageMigration)
-    instance.logger = SimpleNamespace(
-        debug=lambda *args, **kwargs: None,
-        info=lambda *args, **kwargs: None,
-        warning=lambda *args, **kwargs: None,
-        error=lambda *args, **kwargs: None,
-        success=lambda *args, **kwargs: None,
-        notice=lambda *args, **kwargs: None,
+    instance.logger = cast(
+        "ExtendedLogger",
+        SimpleNamespace(
+            debug=lambda *args, **kwargs: None,
+            info=lambda *args, **kwargs: None,
+            warning=lambda *args, **kwargs: None,
+            error=lambda *args, **kwargs: None,
+            success=lambda *args, **kwargs: None,
+            notice=lambda *args, **kwargs: None,
+        ),
     )
     instance.data_dir = tmp_path
     instance._checkpoint_migration_id = "work_package_migration"

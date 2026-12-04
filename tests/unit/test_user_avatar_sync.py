@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 from types import SimpleNamespace
+from typing import cast
 from unittest.mock import MagicMock
 
 import pytest
@@ -36,17 +37,29 @@ def migration(tmp_path):
     instance.avatar_cache_file = tmp_path / "user_avatar_cache.json"
     instance._avatar_cache = {}
 
-    instance.op_client = MagicMock()
-    instance.op_client.ensure_local_avatars_enabled = MagicMock()
-    instance.op_client.transfer_file_to_container = MagicMock()
-    instance.op_client.set_user_avatar.return_value = {"success": True}
-    instance.op_client.docker_client = MagicMock()
-    instance.op_client.docker_client.execute_command.return_value = ("/tmp/j2o-stage.0123456789", "", 0)
+    op = MagicMock()
+    op.ensure_local_avatars_enabled = MagicMock()
+    op.transfer_file_to_container = MagicMock()
+    op.set_user_avatar.return_value = {"success": True}
+    op.docker_client = MagicMock()
+    op.docker_client.execute_command.return_value = ("/tmp/j2o-stage.0123456789", "", 0)
+    instance.op_client = op
 
-    instance.jira_client = MagicMock()
-    instance.jira_client.download_user_avatar.return_value = (b"avatar-bytes", "image/png")
+    jira = MagicMock()
+    jira.download_user_avatar.return_value = (b"avatar-bytes", "image/png")
+    instance.jira_client = jira
 
     return instance
+
+
+def _op(migration: UserMigration) -> MagicMock:
+    """The OpenProject client mock the fixture installed."""
+    return cast("MagicMock", migration.op_client)
+
+
+def _jira(migration: UserMigration) -> MagicMock:
+    """The Jira client mock the fixture installed."""
+    return cast("MagicMock", migration.jira_client)
 
 
 def _job(jira_key: str, cache: dict[str, str] | None = None) -> dict[str, object]:
@@ -63,10 +76,10 @@ def test_sync_user_avatars_uploads_and_caches(migration: UserMigration):
 
     assert result == {"uploaded": 1, "skipped": 0, "skip_reasons": {}}
     assert "USER1" in migration._avatar_cache
-    assert migration.op_client.ensure_local_avatars_enabled.called
-    migration.op_client.transfer_file_to_container.assert_called_once()
-    migration.op_client.set_user_avatar.assert_called_once()
-    assert migration.op_client.docker_client.execute_command.call_count == 2
+    assert _op(migration).ensure_local_avatars_enabled.called
+    _op(migration).transfer_file_to_container.assert_called_once()
+    _op(migration).set_user_avatar.assert_called_once()
+    assert _op(migration).docker_client.execute_command.call_count == 2
 
     # Cache file persisted
     cache_path = Path(migration.avatar_cache_file)
@@ -100,8 +113,8 @@ def test_sync_user_avatars_skips_when_digest_matches(migration: UserMigration):
         "skipped": 1,
         "skip_reasons": {"cached_digest_match": 1},
     }
-    migration.op_client.transfer_file_to_container.assert_not_called()
-    migration.op_client.set_user_avatar.assert_not_called()
+    _op(migration).transfer_file_to_container.assert_not_called()
+    _op(migration).set_user_avatar.assert_not_called()
 
 
 def test_sync_user_avatars_set_avatar_raise_counts_once_not_twice(
@@ -118,7 +131,7 @@ def test_sync_user_avatars_set_avatar_raise_counts_once_not_twice(
     exactly once.
     """
     # Force the API call to raise — so the except path fires.
-    migration.op_client.set_user_avatar.side_effect = RuntimeError("boom")
+    _op(migration).set_user_avatar.side_effect = RuntimeError("boom")
 
     result = migration._sync_user_avatars([_job("USER_RAISE")])
 
@@ -141,7 +154,7 @@ def test_sync_user_avatars_skip_reasons_sum_to_aggregate(migration: UserMigratio
     ``skipped += 1`` slips back in.
     """
     # Three jobs, each hitting a different bucket.
-    migration.jira_client.download_user_avatar.side_effect = [
+    _jira(migration).download_user_avatar.side_effect = [
         None,  # download fail
         (b"x", "image/png"),  # success → uploaded
         (b"x", "image/png"),  # success → uploaded
@@ -149,7 +162,7 @@ def test_sync_user_avatars_skip_reasons_sum_to_aggregate(migration: UserMigratio
 
     # Make the SECOND avatar's set_user_avatar raise; the third
     # returns success=False cleanly.
-    migration.op_client.set_user_avatar.side_effect = [
+    _op(migration).set_user_avatar.side_effect = [
         RuntimeError("transient"),
         {"success": False},
     ]
@@ -174,9 +187,9 @@ def test_avatar_transfer_cleanup_after_failure(migration):
         assert remote.parent.name.startswith("j2o-stage.")
         raise OSError("transfer interrupted")
 
-    migration.op_client.transfer_file_to_container.side_effect = fail_transfer
+    _op(migration).transfer_file_to_container.side_effect = fail_transfer
     result = migration._sync_user_avatars([_job("USER1")])
     assert result["skip_reasons"] == {"container_transfer_failed": 1}
     assert not list((migration.data_dir / "avatars").iterdir())
-    cleanup = migration.op_client.docker_client.execute_command.call_args.args[0]
+    cleanup = _op(migration).docker_client.execute_command.call_args.args[0]
     assert cleanup.endswith("j2o-stage.0123456789")

@@ -16,13 +16,16 @@ Covers:
 from __future__ import annotations
 
 from types import SimpleNamespace
-from typing import Any
+from typing import TYPE_CHECKING, Any, cast
 
 import pytest
 
 from src.application.components.wp_metadata_backfill_migration import (
     WpMetadataBackfillMigration,
 )
+
+if TYPE_CHECKING:
+    from src.display import ExtendedLogger
 
 
 class _DummyJiraIssue:
@@ -63,7 +66,7 @@ class _DummyOpClient:
         self._force_status = force_status
         self._force_message = force_message
 
-    def ensure_custom_field(self, name: str, field_format: str) -> dict[str, int]:
+    def ensure_custom_field(self, name: str, field_format: str) -> dict[str, Any]:
         self._cf_id_seq += 1
         return {"id": 100 + self._cf_id_seq, "name": name}
 
@@ -120,14 +123,17 @@ def _make_migration(jira_client: Any, op_client: Any) -> WpMetadataBackfillMigra
     instance = WpMetadataBackfillMigration.__new__(WpMetadataBackfillMigration)
     instance.jira_client = jira_client
     instance.op_client = op_client
-    instance.logger = SimpleNamespace(
-        info=lambda *a, **kw: None,
-        warning=lambda *a, **kw: None,
-        debug=lambda *a, **kw: None,
-        error=lambda *a, **kw: None,
-        exception=lambda *a, **kw: None,
-        success=lambda *a, **kw: None,
-        notice=lambda *a, **kw: None,
+    instance.logger = cast(
+        "ExtendedLogger",
+        SimpleNamespace(
+            info=lambda *a, **kw: None,
+            warning=lambda *a, **kw: None,
+            debug=lambda *a, **kw: None,
+            error=lambda *a, **kw: None,
+            exception=lambda *a, **kw: None,
+            success=lambda *a, **kw: None,
+            notice=lambda *a, **kw: None,
+        ),
     )
     # ``self.mappings`` is the proxy attribute the production
     # ``BaseMigration.__init__`` wires up. Tests rely on the fixture's

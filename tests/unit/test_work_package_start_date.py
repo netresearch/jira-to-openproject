@@ -4,8 +4,12 @@
 """Unit tests for WorkPackageMigration start date resolution."""
 
 from types import SimpleNamespace
+from typing import TYPE_CHECKING, cast
 
 from src.application.components.work_package_migration import WorkPackageMigration
+
+if TYPE_CHECKING:
+    from src.utils.enhanced_timestamp_migrator import EnhancedTimestampMigrator
 
 
 class DummyNormalizer:
@@ -28,7 +32,7 @@ def _make_issue(fields: dict[str, object], raw_fields: dict[str, object] | None 
 def test_resolve_start_date_primary_field_precedence() -> None:
     migration = WorkPackageMigration.__new__(WorkPackageMigration)
     migration.start_date_fields = WorkPackageMigration.START_DATE_FIELD_IDS_DEFAULT
-    migration.enhanced_timestamp_migrator = DummyNormalizer()
+    migration.enhanced_timestamp_migrator = cast("EnhancedTimestampMigrator", DummyNormalizer())
     migration.status_category_by_id = {}
     migration.status_category_by_name = {}
 
@@ -45,7 +49,7 @@ def test_resolve_start_date_primary_field_precedence() -> None:
 def test_resolve_start_date_fallback_to_secondary_field() -> None:
     migration = WorkPackageMigration.__new__(WorkPackageMigration)
     migration.start_date_fields = WorkPackageMigration.START_DATE_FIELD_IDS_DEFAULT
-    migration.enhanced_timestamp_migrator = DummyNormalizer()
+    migration.enhanced_timestamp_migrator = cast("EnhancedTimestampMigrator", DummyNormalizer())
     migration.status_category_by_id = {}
     migration.status_category_by_name = {}
 
@@ -62,7 +66,7 @@ def test_resolve_start_date_fallback_to_secondary_field() -> None:
 def test_resolve_start_date_from_raw_dict_issue() -> None:
     migration = WorkPackageMigration.__new__(WorkPackageMigration)
     migration.start_date_fields = WorkPackageMigration.START_DATE_FIELD_IDS_DEFAULT
-    migration.enhanced_timestamp_migrator = DummyNormalizer()
+    migration.enhanced_timestamp_migrator = cast("EnhancedTimestampMigrator", DummyNormalizer())
     migration.status_category_by_id = {}
     migration.status_category_by_name = {}
 
@@ -80,7 +84,7 @@ def test_resolve_start_date_from_raw_dict_issue() -> None:
 def test_resolve_start_date_none_when_no_fields() -> None:
     migration = WorkPackageMigration.__new__(WorkPackageMigration)
     migration.start_date_fields = WorkPackageMigration.START_DATE_FIELD_IDS_DEFAULT
-    migration.enhanced_timestamp_migrator = DummyNormalizer()
+    migration.enhanced_timestamp_migrator = cast("EnhancedTimestampMigrator", DummyNormalizer())
     migration.status_category_by_id = {}
     migration.status_category_by_name = {}
 
@@ -99,7 +103,7 @@ def test_resolve_start_date_none_when_no_fields() -> None:
 def test_resolve_start_date_history_fallback_dict() -> None:
     migration = WorkPackageMigration.__new__(WorkPackageMigration)
     migration.start_date_fields = []
-    migration.enhanced_timestamp_migrator = DummyNormalizer()
+    migration.enhanced_timestamp_migrator = cast("EnhancedTimestampMigrator", DummyNormalizer())
     migration.status_category_by_id = {
         "3": {"id": 4, "key": "indeterminate", "name": "In Progress"},
     }
@@ -127,7 +131,7 @@ def test_resolve_start_date_history_fallback_dict() -> None:
 def test_resolve_start_date_history_ignores_non_progress() -> None:
     migration = WorkPackageMigration.__new__(WorkPackageMigration)
     migration.start_date_fields = []
-    migration.enhanced_timestamp_migrator = DummyNormalizer()
+    migration.enhanced_timestamp_migrator = cast("EnhancedTimestampMigrator", DummyNormalizer())
     migration.status_category_by_id = {
         "5": {"id": 5, "key": "done", "name": "Done"},
     }

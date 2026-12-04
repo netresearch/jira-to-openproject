@@ -5,11 +5,11 @@
 import json
 import os
 import stat
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path
 from tempfile import NamedTemporaryFile
-from typing import Any, TextIO
+from typing import IO, Any, TextIO
 
 
 def _selected_file(path: Path) -> Path:
@@ -25,7 +25,7 @@ def _selected_file(path: Path) -> Path:
 
 
 @contextmanager
-def open_operator_text(path: Path) -> Iterator[TextIO]:
+def open_operator_text(path: Path) -> Generator[TextIO]:
     """Open a regular UTF-8 input, checking the opened descriptor before reading."""
     source = _selected_file(path)
     flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
@@ -43,7 +43,7 @@ def read_operator_text(path: Path) -> str:
 
 
 @contextmanager
-def _output(path: Path) -> Iterator[TextIO]:
+def _output(path: Path) -> Generator[IO[str]]:
     target = _selected_file(path)
     if target.exists() and not target.is_file():
         msg = "Expected a regular output file"

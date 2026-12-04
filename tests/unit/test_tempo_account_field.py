@@ -7,9 +7,13 @@ from __future__ import annotations
 
 from pathlib import Path
 from types import SimpleNamespace
+from typing import TYPE_CHECKING, cast
 from unittest.mock import MagicMock
 
 import pytest
+
+if TYPE_CHECKING:
+    from jira.resources import Issue
 
 TEMPO_TYPE = "com.tempoplugin.tempo-accounts:accounts.customfield"
 # Field and value shapes as Jira Server returned them in the NR live run.
@@ -104,7 +108,7 @@ def test_content_pass_writes_the_account_key(tmp_path: Path, _mappings) -> None:
         },
     )
 
-    updates = mig._custom_field_updates(issue)
+    updates = mig._custom_field_updates(cast("Issue", issue))
 
     assert updates["customField200"] == "NR"
     # An account without a key is refused visibly, never written as its name.

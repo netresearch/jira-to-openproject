@@ -136,7 +136,7 @@ def test_legacy_work_package_creation_skips_empty_placeholders() -> None:
 
     mig = WorkPackageMigration.__new__(WorkPackageMigration)
     mig.logger = MagicMock()
-    mig._load_custom_field_mapping = lambda: {  # type: ignore[method-assign]
+    mig._load_custom_field_mapping = lambda: {
         "customfield_1": {"openproject_id": 91},
         "customfield_2": {"openproject_id": 92},
         "customfield_3": {"openproject_id": 93},

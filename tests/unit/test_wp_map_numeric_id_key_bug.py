@@ -29,11 +29,16 @@ Each test below:
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING, cast
 from unittest.mock import MagicMock
 
 import pytest
 
 import src.config as cfg
+
+if TYPE_CHECKING:
+    from src.infrastructure.jira.jira_client import JiraClient
+    from src.infrastructure.openproject.openproject_client import OpenProjectClient
 
 # ── shared mapping fixture ──────────────────────────────────────────────────
 
@@ -169,7 +174,9 @@ def test_votes_migration_extract_uses_jira_keys(monkeypatch: pytest.MonkeyPatch)
                 )
             return super().batch_get_issues(keys)
 
-    mig = VotesMigration(jira_client=CapturingJira(), op_client=_DummyOp())  # type: ignore[arg-type]
+    mig = VotesMigration(
+        jira_client=cast("JiraClient", CapturingJira()), op_client=cast("OpenProjectClient", _DummyOp())
+    )
     result = mig._extract()
     assert result.success
     assert captured_keys, "batch_get_issues was never called"
@@ -179,7 +186,8 @@ def test_votes_migration_extract_uses_jira_keys(monkeypatch: pytest.MonkeyPatch)
         assert not k.isdigit(), f"Numeric ID {k!r} slipped through to batch_get_issues"
     # Verify the extracted data keys are human-readable so _load can look them
     # up in wp_map via the jira_key field.
-    votes: dict = (result.data or {}).get("votes", {})
+    assert isinstance(result.data, dict), result.data
+    votes: dict = result.data.get("votes", {})
     assert votes, "No votes data extracted"
     for k in votes:
         assert not str(k).isdigit(), (
@@ -205,13 +213,16 @@ def test_resolution_migration_extract_uses_jira_keys(monkeypatch: pytest.MonkeyP
                 assert not k.isdigit(), f"Numeric Jira ID {k!r} passed to batch_get_issues"
             return super().batch_get_issues(keys)
 
-    mig = ResolutionMigration(jira_client=CapturingJira(), op_client=_DummyOp())  # type: ignore[arg-type]
+    mig = ResolutionMigration(
+        jira_client=cast("JiraClient", CapturingJira()), op_client=cast("OpenProjectClient", _DummyOp())
+    )
     result = mig._extract()
     assert result.success
     assert captured_keys, "batch_get_issues was never called"
     for k in [k for batch in captured_keys for k in batch]:
         assert not k.isdigit(), f"Numeric ID {k!r} passed to batch_get_issues"
-    resolution: dict = (result.data or {}).get("resolution", {})
+    assert isinstance(result.data, dict), result.data
+    resolution: dict = result.data.get("resolution", {})
     assert resolution, "No resolution data extracted"
     for k in resolution:
         assert not str(k).isdigit(), (
@@ -238,13 +249,16 @@ def test_labels_migration_extract_uses_jira_keys(monkeypatch: pytest.MonkeyPatch
                 assert not k.isdigit(), f"Numeric Jira ID {k!r} passed to batch_get_issues"
             return super().batch_get_issues(keys)
 
-    mig = LabelsMigration(jira_client=CapturingJira(), op_client=_DummyOp())  # type: ignore[arg-type]
+    mig = LabelsMigration(
+        jira_client=cast("JiraClient", CapturingJira()), op_client=cast("OpenProjectClient", _DummyOp())
+    )
     result = mig._extract()
     assert result.success
     assert captured_keys, "batch_get_issues was never called"
     for k in [k for batch in captured_keys for k in batch]:
         assert not k.isdigit(), f"Numeric ID {k!r} passed to batch_get_issues"
-    labels: dict = (result.data or {}).get("labels", {})
+    assert isinstance(result.data, dict), result.data
+    labels: dict = result.data.get("labels", {})
     assert labels, "No labels data extracted"
     for k in labels:
         assert not str(k).isdigit(), (
@@ -270,13 +284,16 @@ def test_native_tags_migration_extract_uses_jira_keys(monkeypatch: pytest.Monkey
                 assert not k.isdigit(), f"Numeric Jira ID {k!r} passed to batch_get_issues"
             return super().batch_get_issues(keys)
 
-    mig = NativeTagsMigration(jira_client=CapturingJira(), op_client=_DummyOp())  # type: ignore[arg-type]
+    mig = NativeTagsMigration(
+        jira_client=cast("JiraClient", CapturingJira()), op_client=cast("OpenProjectClient", _DummyOp())
+    )
     result = mig._extract()
     assert result.success
     assert captured_keys, "batch_get_issues was never called"
     for k in [k for batch in captured_keys for k in batch]:
         assert not k.isdigit(), f"Numeric ID {k!r} passed to batch_get_issues"
-    by_key: dict = (result.data or {}).get("by_key", {})
+    assert isinstance(result.data, dict), result.data
+    by_key: dict = result.data.get("by_key", {})
     assert by_key, "No by_key data extracted"
     for k in by_key:
         assert not str(k).isdigit(), (
@@ -302,13 +319,16 @@ def test_security_levels_migration_extract_uses_jira_keys(monkeypatch: pytest.Mo
                 assert not k.isdigit(), f"Numeric Jira ID {k!r} passed to batch_get_issues"
             return super().batch_get_issues(keys)
 
-    mig = SecurityLevelsMigration(jira_client=CapturingJira(), op_client=_DummyOp())  # type: ignore[arg-type]
+    mig = SecurityLevelsMigration(
+        jira_client=cast("JiraClient", CapturingJira()), op_client=cast("OpenProjectClient", _DummyOp())
+    )
     result = mig._extract()
     assert result.success
     assert captured_keys, "batch_get_issues was never called"
     for k in [k for batch in captured_keys for k in batch]:
         assert not k.isdigit(), f"Numeric ID {k!r} passed to batch_get_issues"
-    security: dict = (result.data or {}).get("security", {})
+    assert isinstance(result.data, dict), result.data
+    security: dict = result.data.get("security", {})
     assert security, "No security data extracted"
     for k in security:
         assert not str(k).isdigit(), (

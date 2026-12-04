@@ -4,6 +4,7 @@
 
 import json
 from types import SimpleNamespace
+from typing import TYPE_CHECKING, cast
 from unittest.mock import Mock
 
 import pytest
@@ -16,6 +17,9 @@ from src.infrastructure.openproject.openproject_bulk_create_service import OpenP
 from src.infrastructure.openproject.openproject_custom_field_service import OpenProjectCustomFieldService
 from src.infrastructure.openproject.openproject_project_attribute_service import OpenProjectProjectAttributeService
 from tests.integration.test_openproject_agile_roundtrip import rails as rails
+
+if TYPE_CHECKING:
+    from jira import Issue
 
 pytestmark = [pytest.mark.integration, pytest.mark.requires_docker]
 
@@ -42,7 +46,9 @@ def test_native_watchers_and_reconciled_source_identity(rails, tmp_path):
     migration._transformer = IssueTransformer(owner=migration)
     migration._resolve_start_date = Mock(return_value=None)
     migration._apply_source_timestamps = Mock()
-    migration._apply_source_users = lambda issue, record: record.update(watcher_ids=issue.watcher_users)
+    migration._apply_source_users = lambda jira_issue, work_package: work_package.update(
+        watcher_ids=jira_issue.watcher_users
+    )
     client.ensure_custom_field.side_effect = OpenProjectCustomFieldService(client).ensure_custom_field
 
     def project_issue(number, subject, watchers):
@@ -50,7 +56,7 @@ def test_native_watchers_and_reconciled_source_identity(rails, tmp_path):
         source = SimpleNamespace(
             id=str(500 + number), key=f"WATCH-{number}", fields=fields, raw={"fields": {}}, watcher_users=watchers
         )
-        return {**template, **migration.prepare_work_package(source, template["project_id"])}
+        return {**template, **migration.prepare_work_package(cast("Issue", source), template["project_id"])}
 
     records = [
         project_issue(1, "Watcher test one", [member_id]),
@@ -84,7 +90,7 @@ def test_native_watchers_and_reconciled_source_identity(rails, tmp_path):
     assert query(f"{source_value}.value") == provenance_fields.JIRA_SERVER_SOURCE_LABEL
     with pytest.raises(RuntimeError, match="disagrees"):
         migration._update_existing_work_package(
-            SimpleNamespace(id="999", key="WATCH-1"), existing, template["project_id"]
+            cast("Issue", SimpleNamespace(id="999", key="WATCH-1")), existing, template["project_id"]
         )
     query(f"{source_value}.update!(value: 'GitHub')")
     assert "WATCH-1" not in migration._get_existing_work_packages(template["project_id"])

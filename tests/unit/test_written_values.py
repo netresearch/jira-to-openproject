@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 from types import SimpleNamespace
+from typing import TYPE_CHECKING, cast
 from unittest.mock import MagicMock
 
 import pytest
@@ -13,6 +14,9 @@ import pytest
 from src import config
 from src.application.components import written_values
 from src.application.components.written_values import WrittenValues
+
+if TYPE_CHECKING:
+    from src.models.component_results import ComponentResult
 
 DIGEST_A = "a" * 64
 DIGEST_B = "b" * 64
@@ -111,11 +115,12 @@ def _content(tmp_path, monkeypatch, answer):
     mappings = MagicMock()
     mappings.get_mapping.return_value = {}
     monkeypatch.setattr(config, "mappings", mappings, raising=False)
-    mig = WorkPackageContentMigration(jira_client=MagicMock(), op_client=MagicMock())
-    mig.op_client.batch_update_work_packages.side_effect = lambda rows: {
+    op = MagicMock()
+    op.batch_update_work_packages.side_effect = lambda rows: {
         "updated": sum(answer(row) == "updated" for row in rows),
         "results": [_answer(row, answer(row), None if answer(row) == "target_changed" else DIGEST_B) for row in rows],
     }
+    mig = WorkPackageContentMigration(jira_client=MagicMock(), op_client=op)
     return mig
 
 
@@ -160,7 +165,7 @@ def test_inline_refs_send_the_recorded_digest_and_record_the_new_one(monkeypatch
         "data": {"updated": 1, "failed": 0, "digests": {"5": DIGEST_B}},
     }
     mig = InlineRefsMigration(jira_client=MagicMock(), op_client=op)
-    result = mig._load(SimpleNamespace(data={"work_package_ids": [5, 6]}))
+    result = mig._load(cast("ComponentResult", SimpleNamespace(data={"work_package_ids": [5, 6]})))
     assert result.success
     assert op.execute_script_with_data.call_args.args[1] == [{"id": 5, "expect": DIGEST_A}, {"id": 6, "expect": None}]
     assert written_values.store().expected([(5, "description"), (6, "description")]) == {(5, "description"): DIGEST_B}
@@ -182,8 +187,11 @@ def test_tasklists_send_the_recorded_digest_and_record_the_new_one(monkeypatch):
     mig.op_client = MagicMock()
     rows = [{"id": "1", "wp": 5}, {"id": "2", "wp": 6}]
     mig._load(
-        SimpleNamespace(
-            data=[{"project": 1, "rows": rows}], details={"unverified_task_audience": 0, "unconfirmed_issues": 0}
+        cast(
+            "ComponentResult",
+            SimpleNamespace(
+                data=[{"project": 1, "rows": rows}], details={"unverified_task_audience": 0, "unconfirmed_issues": 0}
+            ),
         )
     )
     assert sent == [[{"id": "1", "wp": 5, "expect": DIGEST_A}, {"id": "2", "wp": 6, "expect": None}]]
@@ -201,7 +209,7 @@ def test_an_unconfirmed_inline_reference_rewrite_fails(answer):
     op = MagicMock()
     op.execute_script_with_data.return_value = answer
     result = InlineRefsMigration(jira_client=MagicMock(), op_client=op)._load(
-        SimpleNamespace(data={"work_package_ids": [5, 6]})
+        cast("ComponentResult", SimpleNamespace(data={"work_package_ids": [5, 6]}))
     )
     assert (result.success, result.failed) == (False, 2)
 
@@ -318,7 +326,7 @@ def test_remote_link_sections_send_the_recorded_digest_and_record_the_new_one():
     mig.op_client = op
     mig.mappings = MagicMock()
     mig.mappings.get_mapping.return_value = {"K-1": {"openproject_id": 5}}
-    mig._load(SimpleNamespace(data={"markdown": {"K-1": "- [a](https://x)"}}))
+    mig._load(cast("ComponentResult", SimpleNamespace(data={"markdown": {"K-1": "- [a](https://x)"}})))
     assert op.bulk_upsert_wp_description_sections.call_args.args[0][0]["expect"] == DIGEST_A
     assert written_values.store().expected([(5, "description")]) == {(5, "description"): DIGEST_B}
 
@@ -371,13 +379,14 @@ def test_an_unacknowledged_single_value_counts_as_failed(monkeypatch, component)
     cls = {"security_levels": SecurityLevelsMigration, "resolution": ResolutionMigration}[component]
     mig = cls.__new__(cls)
     mig.logger = MagicMock()
-    mig.op_client = MagicMock()
-    mig.op_client.ensure_wp_custom_field_id.return_value = 7
-    mig.op_client.bulk_set_wp_custom_field_values.return_value = {"success": False, "updated": 0, "failed": 1}
+    op = MagicMock()
+    op.ensure_wp_custom_field_id.return_value = 7
+    op.bulk_set_wp_custom_field_values.return_value = {"success": False, "updated": 0, "failed": 1}
+    mig.op_client = op
     mig.mappings = MagicMock()
     mig.mappings.get_mapping.return_value = {"K-1": {"openproject_id": 5, "openproject_project_id": 3}}
     monkeypatch.setattr(mig, "_ensure_wp_custom_field", lambda *a, **k: 7, raising=False)
     monkeypatch.setattr(mig, "_enable_cf_for_projects", lambda *a, **k: None, raising=False)
     key = "security" if component == "security_levels" else "resolution"
-    result = mig._load(SimpleNamespace(data={key: {"K-1": "Value"}}))
+    result = mig._load(cast("ComponentResult", SimpleNamespace(data={key: {"K-1": "Value"}})))
     assert (result.success, result.failed) == (False, 1)

@@ -14,6 +14,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Event, Thread
 from time import monotonic, sleep
+from typing import Any
 from urllib.parse import urlsplit
 
 import pytest
@@ -218,7 +219,7 @@ def test_upgrade_with_previous_dashboard_in_browser_cache(tmp_path: Path) -> Non
             self.end_headers()
             self.wfile.write(content.encode())
 
-        def log_message(self, *_args) -> None:
+        def log_message(self, format: str, *args: Any) -> None:  # noqa: A002 - matches BaseHTTPRequestHandler
             pass
 
     with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:

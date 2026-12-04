@@ -396,7 +396,7 @@ class TestUserMigration(unittest.TestCase):
             op_client=mock_op_client.return_value,
         )
         # Pretend there are unmatched users
-        migration.create_user_mapping = lambda: {  # type: ignore[method-assign]
+        migration.create_user_mapping = lambda: {
             "missing": {
                 "jira_key": "missing",
                 "jira_name": "missing",

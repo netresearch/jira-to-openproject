@@ -8,6 +8,7 @@ from __future__ import annotations
 import shutil
 import subprocess
 from types import SimpleNamespace
+from typing import TYPE_CHECKING, cast
 from unittest.mock import MagicMock
 
 import pytest
@@ -15,6 +16,9 @@ import pytest
 from src.application.components.attachment_provenance_migration import AttachmentProvenanceMigration
 from src.application.components.native_tags_migration import NativeTagsMigration
 from src.infrastructure.openproject.openproject_rails_runner_service import OpenProjectRailsRunnerService
+
+if TYPE_CHECKING:
+    from src.models.component_results import ComponentResult
 
 UNCONFIRMED = [
     {"status": "error", "message": "JSON markers not found in Rails output"},
@@ -28,7 +32,7 @@ def test_unconfirmed_attachment_provenance_fails(answer):
     op.execute_script_with_data.return_value = answer
     migration = AttachmentProvenanceMigration(jira_client=MagicMock(), op_client=op)
     updates = [{"work_package_id": 5, "filename": "a.txt", "author_id": None, "created_at": None}] * 2
-    result = migration._load(SimpleNamespace(data={"updates": updates}))
+    result = migration._load(cast("ComponentResult", SimpleNamespace(data={"updates": updates})))
     assert (result.success, result.failed) == (False, 2)
 
 
@@ -38,7 +42,7 @@ def test_unconfirmed_native_tags_fail(answer):
     op.execute_script_with_data.return_value = answer
     migration = NativeTagsMigration(jira_client=MagicMock(), op_client=op)
     updates = [{"work_package_id": 5, "tags": [{"name": "x"}]}]
-    result = migration._load(SimpleNamespace(data={"updates": updates}, details={}))
+    result = migration._load(cast("ComponentResult", SimpleNamespace(data={"updates": updates}, details={})))
     assert (result.success, result.failed) == (False, 1)
 
 
@@ -49,7 +53,7 @@ def test_the_native_tags_script_answers_between_the_runner_markers():
     op = MagicMock()
     op.execute_script_with_data.return_value = {"status": "success", "data": {"updated": 0, "failed": 0}}
     NativeTagsMigration(jira_client=MagicMock(), op_client=op)._load(
-        SimpleNamespace(data={"updates": [{"work_package_id": 5, "tags": []}]}, details={})
+        cast("ComponentResult", SimpleNamespace(data={"updates": [{"work_package_id": 5, "tags": []}]}, details={}))
     )
     script = op.execute_script_with_data.call_args.args[0]
     harness = (

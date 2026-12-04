@@ -1,6 +1,7 @@
 # Copyright (c) 2024-2026 Lufox Digital GmbH
 # SPDX-License-Identifier: MIT
 
+import builtins
 import sys
 import types
 from pathlib import Path
@@ -10,7 +11,7 @@ from unittest.mock import MagicMock
 import pytest
 
 try:
-    import pybreaker  # type: ignore  # noqa: F401
+    import pybreaker  # noqa: F401
 except ModuleNotFoundError:  # pragma: no cover - fallback for tests
 
     class _CircuitBreaker:  # pragma: no cover - minimal behavior
@@ -36,10 +37,10 @@ except ModuleNotFoundError:  # pragma: no cover - fallback for tests
         CircuitBreakerError=Exception,
         CircuitBreaker=_CircuitBreaker,
     )
-    sys.modules["pybreaker"] = pybreaker_stub
+    sys.modules["pybreaker"] = pybreaker_stub  # ty: ignore[invalid-assignment]  # fake module injected into sys.modules
 
 try:
-    from pydantic import BaseModel as _PydanticBaseModel  # type: ignore  # noqa: F401
+    from pydantic import BaseModel as _PydanticBaseModel  # noqa: F401
 except ModuleNotFoundError:  # pragma: no cover - fallback for tests
 
     class _FieldInfo:
@@ -47,11 +48,11 @@ except ModuleNotFoundError:  # pragma: no cover - fallback for tests
             self.default = default
             self.default_factory = default_factory
 
-    def Field(*, default=None, default_factory=None):  # type: ignore
+    def Field(*, default=None, default_factory=None):
         return _FieldInfo(default=default, default_factory=default_factory)
 
     class BaseModel:
-        __annotations__: dict[str, object] = {}
+        __annotations__: builtins.dict[str, object] = {}
 
         def __init__(self, **kwargs) -> None:
             annotations = getattr(self.__class__, "__annotations__", {})
@@ -68,13 +69,13 @@ except ModuleNotFoundError:  # pragma: no cover - fallback for tests
             for key, value in kwargs.items():
                 setattr(self, key, value)
 
-        def dict(self) -> dict[str, object]:  # type: ignore[override]
+        def dict(self) -> builtins.dict[str, object]:
             return self.__dict__.copy()
 
-    sys.modules["pydantic"] = types.SimpleNamespace(BaseModel=BaseModel, Field=Field)
+    sys.modules["pydantic"] = types.SimpleNamespace(BaseModel=BaseModel, Field=Field)  # ty: ignore[invalid-assignment]  # fake module injected into sys.modules
 
 try:
-    import structlog  # type: ignore
+    import structlog
 except ModuleNotFoundError:  # pragma: no cover - fallback for tests
 
     class _StubLogger:
@@ -122,10 +123,10 @@ except ModuleNotFoundError:  # pragma: no cover - fallback for tests
         stdlib=stdlib_ns,
         processors=processors_ns,
     )
-    sys.modules["structlog"] = structlog
+    sys.modules["structlog"] = structlog  # ty: ignore[invalid-assignment]  # fake module injected into sys.modules
 
 try:
-    import sqlalchemy  # type: ignore  # noqa: F401
+    import sqlalchemy  # noqa: F401
 except ModuleNotFoundError:  # pragma: no cover - fallback for tests
     DeclarativeMeta = type("DeclarativeMeta", (type,), {})
 
@@ -149,13 +150,13 @@ except ModuleNotFoundError:  # pragma: no cover - fallback for tests
         ext=types.SimpleNamespace(declarative=types.SimpleNamespace(declarative_base=_declarative_base)),
         orm=types.SimpleNamespace(DeclarativeMeta=DeclarativeMeta, sessionmaker=_sessionmaker),
     )
-    sys.modules["sqlalchemy"] = sqlalchemy_stub
+    sys.modules["sqlalchemy"] = sqlalchemy_stub  # ty: ignore[invalid-assignment]  # fake module injected into sys.modules
     sys.modules["sqlalchemy.ext"] = sqlalchemy_stub.ext
     sys.modules["sqlalchemy.ext.declarative"] = sqlalchemy_stub.ext.declarative
     sys.modules["sqlalchemy.orm"] = sqlalchemy_stub.orm
 
 try:
-    import tenacity  # type: ignore  # noqa: F401
+    import tenacity  # noqa: F401
 except ModuleNotFoundError:  # pragma: no cover - fallback for tests
 
     def _pass_through(*_args, **_kwargs):
@@ -172,7 +173,7 @@ except ModuleNotFoundError:  # pragma: no cover - fallback for tests
         after_log=_pass_through,
         before_sleep_log=_pass_through,
     )
-    sys.modules["tenacity"] = tenacity_stub
+    sys.modules["tenacity"] = tenacity_stub  # ty: ignore[invalid-assignment]  # fake module injected into sys.modules
 
 from src.application.components.attachment_provenance_migration import AttachmentProvenanceMigration
 from src.application.components.attachments_migration import AttachmentsMigration

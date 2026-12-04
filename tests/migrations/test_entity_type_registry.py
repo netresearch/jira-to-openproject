@@ -191,17 +191,17 @@ class TestEntityTypeRegistryErrorHandling:
     def test_register_with_none_entity_types_raises_error(self) -> None:
         """Test registration with None entity types."""
         with pytest.raises(ValueError, match="must support at least one entity type"):
-            EntityTypeRegistry.register(MockUserMigration, None)
+            EntityTypeRegistry.register(MockUserMigration, None)  # ty: ignore[invalid-argument-type]  # deliberately invalid input
 
     def test_register_non_base_migration_class_raises_error(self) -> None:
         """Test registration of non-BaseMigration class."""
         with pytest.raises(ValueError, match="must inherit from BaseMigration"):
-            EntityTypeRegistry.register(NotAMigration, ["some_type"])
+            EntityTypeRegistry.register(NotAMigration, ["some_type"])  # ty: ignore[invalid-argument-type]  # deliberately invalid input
 
     def test_register_with_none_class_raises_error(self) -> None:
         """Test registration with None class."""
         with pytest.raises(ValueError, match="Migration class cannot be None"):
-            EntityTypeRegistry.register(None, ["some_type"])
+            EntityTypeRegistry.register(None, ["some_type"])  # ty: ignore[invalid-argument-type]  # deliberately invalid input
 
     def test_resolve_unregistered_class_raises_error(self) -> None:
         """Test resolving unregistered migration class."""
@@ -214,7 +214,7 @@ class TestEntityTypeRegistryErrorHandling:
     def test_resolve_none_class_raises_error(self) -> None:
         """Test resolving None class."""
         with pytest.raises(ValueError, match="Migration class cannot be None"):
-            EntityTypeRegistry.resolve(None)
+            EntityTypeRegistry.resolve(None)  # ty: ignore[invalid-argument-type]  # deliberately invalid input
 
     def test_get_supported_types_unregistered_class_raises_error(self) -> None:
         """Test get_supported_types for unregistered class."""

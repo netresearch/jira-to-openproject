@@ -4,17 +4,12 @@
 # Comprehensive security tests for JIRA key validation
 # Testing against various attack vectors and edge cases
 
-import os
-import sys
 from unittest.mock import Mock
 
 import pytest
 
-# Add the src directory to the path so we can import our modules
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "../../src"))
-
-from utils.enhanced_timestamp_migrator import EnhancedTimestampMigrator
-from utils.enhanced_user_association_migrator import (
+from src.utils.enhanced_timestamp_migrator import EnhancedTimestampMigrator
+from src.utils.enhanced_user_association_migrator import (
     EnhancedUserAssociationMigrator,
 )
 

@@ -22,7 +22,11 @@ from __future__ import annotations
 import json
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
+from typing import TYPE_CHECKING, Any, cast
+
+if TYPE_CHECKING:
+    from src.display import ExtendedLogger
+    from src.mappings.mappings import Mappings
 
 
 def _make_migration(
@@ -43,14 +47,17 @@ def _make_migration(
     instance = UserMappingBackfillMigration.__new__(UserMappingBackfillMigration)
     instance.jira_client = jira_client
     instance.op_client = op_client
-    instance.logger = SimpleNamespace(
-        info=lambda *a, **kw: None,
-        warning=lambda *a, **kw: None,
-        debug=lambda *a, **kw: None,
-        error=lambda *a, **kw: None,
-        exception=lambda *a, **kw: None,
-        success=lambda *a, **kw: None,
-        notice=lambda *a, **kw: None,
+    instance.logger = cast(
+        "ExtendedLogger",
+        SimpleNamespace(
+            info=lambda *a, **kw: None,
+            warning=lambda *a, **kw: None,
+            debug=lambda *a, **kw: None,
+            error=lambda *a, **kw: None,
+            exception=lambda *a, **kw: None,
+            success=lambda *a, **kw: None,
+            notice=lambda *a, **kw: None,
+        ),
     )
     instance.data_dir = tmp_path / "data"
     instance.data_dir.mkdir(parents=True, exist_ok=True)
@@ -67,7 +74,7 @@ def _make_migration(
             self._m[name] = dict(data)
             self.set_calls.append((name, dict(data)))
 
-    instance.mappings = FakeMappings(user_map or {})
+    instance.mappings = cast("Mappings", FakeMappings(user_map or {}))
     return instance
 
 
