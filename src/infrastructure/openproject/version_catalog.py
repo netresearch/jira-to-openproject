@@ -267,9 +267,11 @@ def audience_suffix(token: str) -> str:
     return f" [shared {token}]"
 
 
-def _audience_rows(versions: list[dict[str, Any]], audiences: Mapping[str, Iterable[str | None]]) -> list:
+def _audience_rows(
+    versions: list[dict[str, Any]], audiences: Mapping[str, Iterable[str | None]]
+) -> list[dict[str, Any]]:
     """Per catalogue row the copies its audience tokens need; None is the static copy."""
-    rows = []
+    rows: list[dict[str, Any]] = []
     for row in versions:
         for token in sorted(set(audiences.get(row["id"], ())), key=lambda value: value or ""):
             if not token:
@@ -305,7 +307,10 @@ def sync_level_versions(
     if not rows:
         return {}
     project, parent, audience = sub_project
-    payload = _catalogue_payload(project, source, project_key, rows) | {"parent_id": parent, "audience": audience}
+    payload: dict[str, Any] = _catalogue_payload(project, source, project_key, rows) | {
+        "parent_id": parent,
+        "audience": audience,
+    }
     if audiences is not None:
         payload["versions"] = _audience_rows(payload["versions"], audiences)
     result = level_version_project_query(client, payload, _LEVEL_RELEASES + _LEVEL_COPIES)

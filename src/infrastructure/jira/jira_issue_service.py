@@ -35,11 +35,13 @@ from src.infrastructure.jira.jira_client import (
     JiraApiError,
     JiraConnectionError,
     JiraResourceNotFoundError,
+    require_jira,
 )
 from src.utils.performance_optimizer import rate_limited
 
 if TYPE_CHECKING:
     from jira import Issue
+
     from src.infrastructure.jira.jira_client import JiraClient
 
 # Maximum number of issue keys per ``search_issues`` call.
@@ -109,7 +111,7 @@ class JiraIssueService:
             raise JiraResourceNotFoundError(msg) from e
 
         def fetch_page(offset: int, size: int) -> list[Issue]:
-            return self._client.jira.search_issues(
+            return require_jira(self._client.jira).search_issues(
                 jql,
                 startAt=offset,
                 maxResults=size,
@@ -365,7 +367,7 @@ class JiraIssueService:
         auth_retries = 0
         while True:
             try:
-                issues = self._client.jira.search_issues(
+                issues = require_jira(self._client.jira).search_issues(
                     jql,
                     maxResults=len(issue_keys),
                     expand="changelog",
@@ -463,7 +465,7 @@ class JiraIssueService:
         project_key: str,
         fields: str | None = None,
         batch_size: int | None = None,
-    ) -> Iterator[dict[str, Any]]:
+    ) -> Iterator[Issue]:
         """Stream project issues, respecting the page size negotiated by Jira."""
         if not self._client.jira:
             msg = CLIENT_NOT_INITIALIZED
@@ -479,7 +481,7 @@ class JiraIssueService:
         jql = f'project = "{project_key}" ORDER BY created ASC, key ASC'
 
         def fetch_page(offset: int, size: int) -> list[Issue]:
-            return self._client.jira.search_issues(jql, startAt=offset, maxResults=size, fields=fields)
+            return require_jira(self._client.jira).search_issues(jql, startAt=offset, maxResults=size, fields=fields)
 
         yield from iter_issue_pages(project_key, fetch_page, effective_batch_size)
 
@@ -607,7 +609,7 @@ def fetch_issue_page_with_retry(
             attempt + 1,
         )
         try:
-            return jira_client.jira.search_issues(
+            return require_jira(jira_client.jira).search_issues(
                 jql,
                 startAt=start_at,
                 maxResults=max_results,

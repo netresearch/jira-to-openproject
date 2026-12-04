@@ -55,6 +55,9 @@ class ExtendedLogger(Protocol):
     def exception(self, msg: str, *args: object, **kwargs: object) -> None:
         """Log an exception with traceback."""
 
+    def isEnabledFor(self, level: int) -> bool:  # noqa: N802  # mirrors logging.Logger.isEnabledFor
+        """Return whether a message of ``level`` would be processed."""
+
 
 # Create a custom theme for logging
 LOGGING_THEME = Theme(
@@ -211,10 +214,10 @@ def configure_logging(
 
     # Add the success method to the logger class
     # Attach dynamic methods; acceptable for runtime extension in app code
-    logging.Logger.success = _log_success  # type: ignore[attr-defined,assignment]
+    logging.Logger.success = _log_success  # type: ignore[attr-defined,assignment]  # ty: ignore[missing-attribute]  # monkey-patch
 
     # Add the notice method to the logger class
-    logging.Logger.notice = _log_notice  # type: ignore[attr-defined,assignment]
+    logging.Logger.notice = _log_notice  # type: ignore[attr-defined,assignment]  # ty: ignore[missing-attribute]  # monkey-patch
 
     logger.info("Rich logging configured")
     if log_file:

@@ -12,7 +12,7 @@ import time
 from dataclasses import dataclass, field
 from enum import Enum
 from threading import Lock
-from typing import Any
+from typing import Any, cast
 
 from src.display import configure_logging
 from src.utils.config_validation import ConfigurationValidationError, SecurityValidator
@@ -70,13 +70,14 @@ class RateLimitConfig:
             )
 
             # Validate capacity and rate parameters
-            self.burst_capacity = SecurityValidator.validate_numeric_parameter(
-                "burst_capacity",
-                self.burst_capacity,
+            # NUMERIC_BOUNDS coerces burst_capacity and retry_attempts to int.
+            self.burst_capacity = cast(
+                "int",
+                SecurityValidator.validate_numeric_parameter("burst_capacity", self.burst_capacity),
             )
-            self.circuit_breaker_threshold = SecurityValidator.validate_numeric_parameter(
-                "retry_attempts",
-                self.circuit_breaker_threshold,
+            self.circuit_breaker_threshold = cast(
+                "int",
+                SecurityValidator.validate_numeric_parameter("retry_attempts", self.circuit_breaker_threshold),
             )  # Reuse retry_attempts bounds
 
             # Validate factor parameters
@@ -131,7 +132,7 @@ class RateLimitState:
     """Current state of rate limiting."""
 
     current_delay: float = 0.1
-    burst_tokens: int = 10
+    burst_tokens: float = 10
     last_request_time: float = 0.0
     consecutive_failures: int = 0
     circuit_breaker_open: bool = False
@@ -156,7 +157,7 @@ class RateLimiter:
     - Different strategies for different API endpoints
     """
 
-    def __init__(self, config: RateLimitConfig = None) -> None:
+    def __init__(self, config: RateLimitConfig | None = None) -> None:
         """Initialize the rate limiter.
 
         Args:

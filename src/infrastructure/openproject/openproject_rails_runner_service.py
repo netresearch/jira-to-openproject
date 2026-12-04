@@ -596,7 +596,7 @@ class OpenProjectRailsRunnerService:
         query: str,
         container_file: str | None = None,
         timeout: int | None = None,
-    ) -> dict[str, Any]:
+    ) -> Any:
         """Execute a Rails query by writing JSON to a container file, then read it back.
 
         Use this for large result sets to avoid tmux/console truncation and parsing fragility.
@@ -615,7 +615,7 @@ class OpenProjectRailsRunnerService:
                 the rails-runner fallback can take over.
 
         Returns:
-            Parsed JSON data
+            The parsed JSON value: a dict, list, scalar or None, depending on the query
 
         """
         with private_container_directory(self._client.docker_client) as directory:

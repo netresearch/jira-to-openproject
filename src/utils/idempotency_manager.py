@@ -22,6 +22,7 @@ import logging
 import os
 import threading
 import uuid
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal
@@ -50,30 +51,30 @@ MAX_TTL_SECONDS = 7 * 24 * 60 * 60
 class SafeJSONEncoder(json.JSONEncoder):
     """Safe JSON encoder that handles common Python types without security risks."""
 
-    def default(self, obj: object) -> object:
+    def default(self, o: object) -> object:
         """Encode extra Python types safely for JSON."""
-        if isinstance(obj, (datetime, date)):
-            return obj.isoformat()
-        if isinstance(obj, Decimal):
-            return str(obj)
-        if hasattr(obj, "__dict__"):
+        if isinstance(o, (datetime, date)):
+            return o.isoformat()
+        if isinstance(o, Decimal):
+            return str(o)
+        if hasattr(o, "__dict__"):
             # For objects with __dict__, try to serialize their attributes
             try:
-                return obj.__dict__
+                return o.__dict__
             except Exception as e:
                 logger.debug("JSON default encode failed for __dict__: %s", e)
-        elif hasattr(obj, "__iter__") and not isinstance(
-            obj,
+        elif isinstance(o, Iterable) and not isinstance(
+            o,
             (str, bytes, bytearray),
         ):
             # For iterables, convert to list
             try:
-                return list(obj)
+                return list(o)
             except Exception as e:
                 logger.debug("JSON default encode failed for iterable: %s", e)
 
         # Reject objects we can't safely serialize
-        msg = f"Object of type {type(obj).__name__} is not JSON serializable"
+        msg = f"Object of type {type(o).__name__} is not JSON serializable"
         raise TypeError(msg)
 
 

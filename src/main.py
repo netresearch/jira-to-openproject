@@ -280,6 +280,7 @@ def _run_migrate_command(args: argparse.Namespace) -> None:
         run_migration,
         setup_tmux_session,
     )
+    from src.type_definitions import ComponentName
 
     # Check if we're restoring from a backup
     if args.restore:
@@ -303,7 +304,7 @@ def _run_migrate_command(args: argparse.Namespace) -> None:
     if args.tmux:
         setup_tmux_session()
 
-    profile_components: list[str] | None = None
+    profile_components: list[ComponentName] | None = None
     if args.profile:
         profile_key = args.profile.lower()
         if profile_key not in PREDEFINED_PROFILES:
@@ -335,8 +336,7 @@ def _run_migrate_command(args: argparse.Namespace) -> None:
         ),
     )
 
-    overall = getattr(result, "overall", result)
-    sys.exit(0 if overall.get("status") == "success" else 1)
+    sys.exit(0 if result.overall.get("status") == "success" else 1)
 
 
 if __name__ == "__main__":

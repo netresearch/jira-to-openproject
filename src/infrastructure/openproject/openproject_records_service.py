@@ -37,7 +37,7 @@ work unchanged.
 from __future__ import annotations
 
 import json
-from typing import Any
+from typing import Any, cast
 
 from src.infrastructure.exceptions import (
     JsonParseError,
@@ -122,7 +122,7 @@ class OpenProjectRecordsService:
         if result is None:
             msg = f"No {model} found with {id_or_conditions}"
             raise RecordNotFoundError(msg)
-        return result
+        return cast("dict[str, Any]", result)
 
     # ── multi-record reads ──────────────────────────────────────────────
 

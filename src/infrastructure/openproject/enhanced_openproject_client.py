@@ -45,7 +45,7 @@ class EnhancedOpenProjectClient(OpenProjectClient):
     class ExecutionError(Exception):
         """Execution error for Rails runner operations."""
 
-    def __init__(self, **kwargs: object) -> None:
+    def __init__(self, **kwargs: Any) -> None:
         """Initialize the enhanced OpenProject client."""
         warnings.warn(
             "EnhancedOpenProjectClient is deprecated; compose decorators from "
@@ -71,15 +71,15 @@ class EnhancedOpenProjectClient(OpenProjectClient):
         self._priorities_cache: list[dict[str, Any]] | None = None
         self._types_cache: list[dict[str, Any]] | None = None
 
-    def get_enhanced_users(self, **kwargs: object) -> list[dict[str, Any]]:
+    def get_enhanced_users(self, *, refresh: bool = False) -> list[dict[str, Any]]:
         """Get users with enhanced metadata for migration."""
         # Enhanced implementation would go here
-        return self.get_users(**kwargs)
+        return self.get_users(refresh=refresh)
 
-    def get_enhanced_projects(self, **kwargs: object) -> list[dict[str, Any]]:
+    def get_enhanced_projects(self, *, top_level_only: bool = False) -> list[dict[str, Any]]:
         """Get projects with enhanced metadata for migration."""
         # Enhanced implementation would go here
-        return self.get_projects(**kwargs)
+        return self.get_projects(top_level_only=top_level_only)
 
     # =====================================
     # File-based batch creation (Rails)
@@ -291,11 +291,11 @@ class EnhancedOpenProjectClient(OpenProjectClient):
         resp.raise_for_status()
         return resp.json()
 
-    def update_work_package(self, work_package_id: int, payload: dict[str, Any]) -> dict[str, Any]:
+    def update_work_package(self, wp_id: int, updates: dict[str, Any]) -> dict[str, Any]:
         """Update a work package via REST and return its JSON payload."""
         if not self.session:
             self.session = requests.Session()
-        resp = self.session.patch(f"/api/v3/work_packages/{work_package_id}", json=payload)
+        resp = self.session.patch(f"/api/v3/work_packages/{wp_id}", json=updates)
         resp.raise_for_status()
         return resp.json()
 

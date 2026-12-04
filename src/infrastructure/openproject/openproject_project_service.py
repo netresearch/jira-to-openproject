@@ -31,7 +31,7 @@ work unchanged.
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, cast
 
 from src.infrastructure.exceptions import (
     QueryExecutionError,
@@ -168,7 +168,7 @@ class OpenProjectProjectService:
         if project is None:
             msg = f"Project with identifier '{identifier}' not found"
             raise RecordNotFoundError(msg)
-        return project
+        return cast("dict[str, Any]", project)
 
     def get_project_enhanced(self, project_id: int) -> dict[str, Any]:
         """Get comprehensive project information.
@@ -201,7 +201,7 @@ class OpenProjectProjectService:
         """
 
         try:
-            return self._client.execute_json_query(script)
+            return cast("dict[str, Any]", self._client.execute_json_query(script))
         except Exception as e:
             msg = f"Failed to get enhanced project data for ID {project_id}: {e}"
             raise QueryExecutionError(msg) from e
@@ -272,7 +272,7 @@ class OpenProjectProjectService:
                     "identifier",
                     batch_identifiers,
                 )
-                return client.execute_json_query(query)  # type: ignore[return-value]
+                return cast("list[dict[str, Any]]", client.execute_json_query(query))  # type: ignore[return-value]
 
             try:
                 # Execute batch operation with retry logic (with idempotency key propagation)

@@ -130,8 +130,8 @@ def _notice(
 
 # Attach to the Logger class so every logger gets the extended methods.
 # Idempotent — re-assigning the same function on re-import is a no-op.
-logging.Logger.success = _success  # type: ignore[attr-defined,assignment]
-logging.Logger.notice = _notice  # type: ignore[attr-defined,assignment]
+logging.Logger.success = _success  # type: ignore[attr-defined,assignment]  # ty: ignore[missing-attribute]  # monkey-patch
+logging.Logger.notice = _notice  # type: ignore[attr-defined,assignment]  # ty: ignore[missing-attribute]  # monkey-patch
 
 
 # Logger is configured lazily by ``bootstrap()``. Until then, it is a plain

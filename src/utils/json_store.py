@@ -18,13 +18,15 @@ import logging
 from pathlib import Path
 from typing import Any
 
+from src.display import ExtendedLogger
+
 _module_logger = logging.getLogger(__name__)
 
 
 class JsonStore:
     """Tiny wrapper around ``json.load`` / ``json.dump`` with consistent diagnostics."""
 
-    def __init__(self, base_dir: Path, logger: logging.Logger | None = None) -> None:
+    def __init__(self, base_dir: Path, logger: ExtendedLogger | logging.Logger | None = None) -> None:
         self.base_dir = base_dir
         self._logger = logger or _module_logger
 

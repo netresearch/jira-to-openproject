@@ -15,7 +15,7 @@ import secrets
 import shutil
 import time
 from pathlib import Path
-from typing import Any, Self
+from typing import Any, Self, cast
 
 from src.display import configure_logging
 
@@ -141,7 +141,8 @@ class FileManager:
         """Create a singleton instance of the FileManager."""
         if cls._instance is None:
             cls._instance = super().__new__(cls)
-        return cls._instance
+        # Singleton: FileManager is not subclassed, so the shared instance is of type cls.
+        return cast("Self", cls._instance)
 
     def __init__(self, base_dir: str | None = None) -> None:
         """Initialize the file manager.

@@ -6,12 +6,12 @@
 Delay heavy imports to avoid test-time dependency on optional libraries.
 """
 
+import importlib
+
 __all__ = ["error_recovery"]
 
 
 def __getattr__(name: str) -> object:  # pragma: no cover - lazy shim
     if name == "error_recovery":
-        from .error_recovery import error_recovery as _er
-
-        return _er
+        return importlib.import_module(f"{__name__}.error_recovery")
     raise AttributeError(name)

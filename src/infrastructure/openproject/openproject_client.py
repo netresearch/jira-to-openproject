@@ -10,7 +10,7 @@ import re
 import time
 from collections.abc import Callable, Iterator
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from src import config
 from src.config import logger
@@ -187,7 +187,7 @@ class OpenProjectClient:
         op_config = config.openproject_config
 
         # Use provided values or defaults from config
-        self.container_name = container_name or op_config.get("container")
+        container = container_name or op_config.get("container")
         self.ssh_host = ssh_host or op_config.get("server")
         self.ssh_user = ssh_user or op_config.get("user")
         self.tmux_session_name = tmux_session_name or op_config.get(
@@ -204,9 +204,10 @@ class OpenProjectClient:
         self.retry_delay = retry_delay
 
         # Verify required configuration
-        if not self.container_name:
+        if not container:
             msg = "Container name is required"
             raise ValueError(msg)
+        self.container_name: str = container
         if not self.ssh_host:
             msg = "SSH host is required"
             raise ValueError(msg)
@@ -260,27 +261,28 @@ class OpenProjectClient:
         # ===== PERFORMANCE OPTIMIZER SETUP =====
         # Performance configuration from kwargs (passed from migration.py)
 
-        # Validate performance configuration parameters using SecurityValidator
+        # Validate performance configuration parameters using SecurityValidator.
+        # Without allow_none it never returns None, and NUMERIC_BOUNDS coerces these names to int.
         try:
-            cache_size = SecurityValidator.validate_numeric_parameter(
-                "cache_size",
-                kwargs.get("cache_size", 1500),
+            cache_size = cast(
+                "int",
+                SecurityValidator.validate_numeric_parameter("cache_size", kwargs.get("cache_size", 1500)),
             )
-            cache_ttl = SecurityValidator.validate_numeric_parameter(
-                "cache_ttl",
-                kwargs.get("cache_ttl", 2400),
+            cache_ttl = cast(
+                "int",
+                SecurityValidator.validate_numeric_parameter("cache_ttl", kwargs.get("cache_ttl", 2400)),
             )
-            batch_size = SecurityValidator.validate_numeric_parameter(
-                "batch_size",
-                kwargs.get("batch_size", 50),
+            batch_size = cast(
+                "int",
+                SecurityValidator.validate_numeric_parameter("batch_size", kwargs.get("batch_size", 50)),
             )
-            max_workers = SecurityValidator.validate_numeric_parameter(
-                "max_workers",
-                kwargs.get("max_workers", 12),
+            max_workers = cast(
+                "int",
+                SecurityValidator.validate_numeric_parameter("max_workers", kwargs.get("max_workers", 12)),
             )
-            rate_limit = SecurityValidator.validate_numeric_parameter(
-                "rate_limit_per_sec",
-                kwargs.get("rate_limit", 12.0),
+            rate_limit = cast(
+                "int",
+                SecurityValidator.validate_numeric_parameter("rate_limit_per_sec", kwargs.get("rate_limit", 12.0)),
             )
 
             # Validate resource allocation to prevent system overload
@@ -456,7 +458,7 @@ class OpenProjectClient:
         query: str,
         container_file: str | None = None,
         timeout: int | None = None,
-    ) -> dict[str, Any]:
+    ) -> Any:
         """Execute a Rails query by writing JSON to a container file, then read it back.
 
         Thin delegator over ``self.rails_runner.execute_large_query_to_json_file``.

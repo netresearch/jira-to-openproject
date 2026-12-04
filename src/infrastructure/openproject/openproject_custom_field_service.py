@@ -43,7 +43,7 @@ from __future__ import annotations
 
 import json
 import time
-from typing import Any
+from typing import Any, cast
 
 from src.domain import provenance_fields
 from src.infrastructure.exceptions import QueryExecutionError, RecordNotFoundError
@@ -337,10 +337,11 @@ class OpenProjectCustomFieldService:
                 timeout=90,
             )
 
-            self._cache = custom_fields or []
+            fields = custom_fields if isinstance(custom_fields, list) else []
+            self._cache = fields
             self._cache_time = current_time
 
-            return custom_fields if isinstance(custom_fields, list) else []
+            return fields
 
         except Exception as e:
             msg = "Failed to get custom fields."
@@ -634,7 +635,7 @@ class OpenProjectCustomFieldService:
 
             def batch_operation(_batch_names: list[str] = batch_names) -> list[dict[str, Any]]:
                 query = client._build_safe_batch_query("CustomField", "name", _batch_names)
-                return client.execute_json_query(query)  # type: ignore[return-value]
+                return cast("list[dict[str, Any]]", client.execute_json_query(query))  # type: ignore[return-value]
 
             try:
                 batch_results = client._retry_with_exponential_backoff(

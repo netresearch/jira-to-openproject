@@ -28,6 +28,7 @@ from src.infrastructure.jira.jira_client import (
     JiraApiError,
     JiraClient,
     JiraResourceNotFoundError,
+    require_jira,
 )
 
 
@@ -86,7 +87,7 @@ class JiraWorklogService:
 
         """
         try:
-            link_types = self._client.jira.issue_link_types()
+            link_types = require_jira(self._client.jira).issue_link_types()
             result = [
                 {
                     "id": link_type.id,
@@ -118,7 +119,7 @@ class JiraWorklogService:
             raise JiraApiError(msg)
         cache_key = (field, value)
         if cache_key not in self._author_zones:
-            profile = self._client.jira._get_json("user", params={field: value})
+            profile = require_jira(self._client.jira)._get_json("user", params={field: value})
             if profile.get(field) != value or not isinstance(profile.get("timeZone"), str) or not profile["timeZone"]:
                 msg = "Jira did not confirm the work log author's identity and time zone."
                 raise JiraApiError(msg)
@@ -134,7 +135,7 @@ class JiraWorklogService:
         then have. A missing or other level is refused.
         """
         path = f"issue/{quote(issue_key, safe='')}"
-        issue = self._client.jira._get_json(path, params={"fields": "project,security"})
+        issue = require_jira(self._client.jira)._get_json(path, params={"fields": "project,security"})
         if level_id is None:
             allowed = issue.get("key") == issue_key and self._has_no_security_level(issue)
         else:
@@ -152,7 +153,9 @@ class JiraWorklogService:
         # Jira Server may omit a null field, even when explicitly requested.
         # Positively match the same immutable issue under the empty-level condition.
         issue_id = int(issue["id"])
-        matches = self._client.jira.search_issues(f"id = {issue_id} AND level IS EMPTY", fields="id", maxResults=1)
+        matches = require_jira(self._client.jira).search_issues(
+            f"id = {issue_id} AND level IS EMPTY", fields="id", maxResults=1
+        )
         return len(matches) == 1 and str(matches[0].id) == str(issue_id)
 
     def _worklog_pages(self, issue_key: str, level_id: str | None = None) -> list[dict[str, Any]]:
@@ -163,7 +166,7 @@ class JiraWorklogService:
         seen = set()
         results = []
         while True:
-            page = self._client.jira._get_json(
+            page = require_jira(self._client.jira)._get_json(
                 path, params={"startAt": start, "maxResults": 100, "expand": "properties"}
             )
             rows = page["worklogs"]
@@ -342,7 +345,7 @@ class JiraWorklogService:
         try:
             path = f"issue/{quote(issue_key, safe='')}/worklog/{quote(work_log_id, safe='')}"
             self._check_issue_audience(issue_key)
-            row = self._client.jira._get_json(path, params={"expand": "properties"})
+            row = require_jira(self._client.jira)._get_json(path, params={"expand": "properties"})
             if has_comment_audience(row):
                 msg = "This work log has restricted or unrecognized audience metadata."
                 raise JiraApiError(msg)

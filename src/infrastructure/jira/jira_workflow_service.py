@@ -28,6 +28,7 @@ from src.infrastructure.jira.jira_client import (
     JiraApiError,
     JiraClient,
     JiraConnectionError,
+    jira_session,
 )
 
 
@@ -113,7 +114,7 @@ class JiraWorkflowService:
         self._logger.info("Fetching Jira workflow schemes")
 
         try:
-            response = client.jira._session.get(url)
+            response = jira_session(client.jira).get(url)
             response.raise_for_status()
             payload = response.json()
             values = payload.get("values") if isinstance(payload, dict) else None
@@ -231,7 +232,7 @@ class JiraWorkflowService:
         self._logger.debug("Fetching Jira workflow transitions for '%s'", workflow_name)
 
         try:
-            response = client.jira._session.get(url)
+            response = jira_session(client.jira).get(url)
             # Defensive check for callers that return a response object
             # with status_code rather than raising.  The ``jira`` library's
             # ResilientSession raises JIRAError before reaching this point,
@@ -290,7 +291,7 @@ class JiraWorkflowService:
         self._logger.debug("Fetching Jira workflow definition for '%s'", workflow_name)
 
         try:
-            response = client.jira._session.get(url)
+            response = jira_session(client.jira).get(url)
             # Defensive check for callers that return a response object
             # with status_code rather than raising.  The ``jira`` library's
             # ResilientSession raises JIRAError before reaching this point,

@@ -541,10 +541,19 @@ class OpenProjectBulkCreateService:
         if not work_packages:
             return {"created": 0, "failed": 0, "results": []}
 
-        return self._client.performance_optimizer.batch_processor.process_batches(
+        # ``process_batches`` returns one result dict per successful batch; merge them
+        # into the documented envelope (failed batches are logged by the processor).
+        batch_results = self._client.performance_optimizer.batch_processor.process_batches(
             work_packages,
             self._create_work_packages_batch,
         )
+        merged: dict[str, Any] = {"created": 0, "failed": 0, "results": []}
+        for batch_result in batch_results:
+            if isinstance(batch_result, dict):
+                merged["created"] += batch_result.get("created", 0)
+                merged["failed"] += batch_result.get("failed", 0)
+                merged["results"].extend(batch_result.get("results", []))
+        return merged
 
     def _create_work_packages_batch(
         self,

@@ -16,7 +16,7 @@ import time
 from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, TypedDict
 
 from rich.console import Console
 
@@ -616,6 +616,16 @@ async def _announce_migration_mode(effective_components: list[str]) -> None:
     )
 
 
+class _PerformanceConfig(TypedDict):
+    """Client performance options; the clients receive them through ``**kwargs``."""
+
+    cache_size: int
+    cache_ttl: int
+    batch_size: int
+    max_workers: int
+    rate_limit: float
+
+
 def _create_migration_clients(
     batch_size: int, max_concurrent: int
 ) -> tuple[JiraClient, OpenProjectClient, HealthCheckClient]:
@@ -655,7 +665,7 @@ def _create_migration_clients(
     )
 
     # Get performance configuration from migration config
-    performance_config = {
+    performance_config: _PerformanceConfig = {
         "cache_size": config.migration_config.get("cache_size", 2000),
         "cache_ttl": config.migration_config.get("cache_ttl", 1800),
         "batch_size": batch_size,
@@ -1018,7 +1028,7 @@ async def run_migration(
         # arrives with ``components=None``; default expansion happens
         # later in this function, and the gate would see an empty list
         # and let the run proceed — re-introducing the #260 honesty bug.
-        effective_components = list(components) if components else list(DEFAULT_COMPONENT_SEQUENCE)
+        effective_components: list[str] = list(components) if components else list(DEFAULT_COMPONENT_SEQUENCE)
 
         await _announce_migration_mode(effective_components)
         # Create a timestamp for this migration run
@@ -1106,7 +1116,7 @@ async def run_migration(
     except Exception as e:
         progress.finish("failed")
         # Handle unexpected errors at the top level
-        config.logger.exception(e)
+        config.logger.exception("%s", e)
         config.logger.error("Unexpected error during migration: %s", e)
 
         # Create a basic result object

@@ -668,7 +668,7 @@ class TestEnhancedUserAssociationMigrator:
         )
 
         # Mock successful Rails execution
-        op_client.rails_client.execute_script.return_value = {"status": "success"}
+        op_client.rails_client.execute.return_value = {"status": "success"}
 
         work_package_mapping = {"wp1": {"jira_key": "TEST-123", "openproject_id": 1001}}
 
@@ -696,7 +696,7 @@ class TestEnhancedUserAssociationMigrator:
         )
 
         # Mock Rails execution failure
-        op_client.rails_client.execute_script.side_effect = Exception(
+        op_client.rails_client.execute.side_effect = Exception(
             "Rails connection failed",
         )
 

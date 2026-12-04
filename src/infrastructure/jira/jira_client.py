@@ -18,21 +18,23 @@ import time
 from collections.abc import Iterator, Mapping
 from contextlib import suppress
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 from urllib.parse import quote
 
 from requests import Response
 
 if TYPE_CHECKING:
-    from jira.exceptions import JIRAError as AtlassianJIRAError
-
     from jira import JIRA, Issue
+    from jira.exceptions import JIRAError as AtlassianJIRAError
+    from jira.resilientsession import ResilientSession
+
     from src.infrastructure.jira.comment_audience import CommentSelection
 else:
     # At runtime, avoid importing jira to prevent stub issues
     AtlassianJIRAError = Exception  # type: ignore[misc,assignment]
 from src import config
 from src.config import logger
+from src.infrastructure.jira import CLIENT_NOT_INITIALIZED
 from src.utils.config_validation import ConfigurationValidationError, SecurityValidator
 from src.utils.performance_optimizer import (
     PerformanceOptimizer,
@@ -102,6 +104,25 @@ def http_status_from_error(error: BaseException | None) -> int | None:
             return int(status)
         error = error.__cause__
     return None
+
+
+def jira_session(jira: JIRA | None) -> ResilientSession:
+    """Return the HTTP session of a connected ``JIRA`` client.
+
+    The SDK's ``JIRA.close()`` sets the session to ``None``; a missing client or a
+    closed session raises :class:`JiraConnectionError` instead of an ``AttributeError``.
+    """
+    session = None if jira is None else jira._session
+    if session is None:
+        raise JiraConnectionError(CLIENT_NOT_INITIALIZED)
+    return session
+
+
+def require_jira(jira: JIRA | None) -> JIRA:
+    """Return the connected ``JIRA`` client, or raise :class:`JiraConnectionError` when there is none."""
+    if jira is None:
+        raise JiraConnectionError(CLIENT_NOT_INITIALIZED)
+    return jira
 
 
 def _header_value(response: Response, name: str) -> str | None:
@@ -263,27 +284,28 @@ class JiraClient:
         self.field_options_cache: dict[str, Any] = {}
 
         # ===== PERFORMANCE OPTIMIZER SETUP =====
-        # Validate performance configuration parameters using SecurityValidator
+        # Validate performance configuration parameters using SecurityValidator.
+        # Without allow_none it never returns None, and NUMERIC_BOUNDS coerces these names to int.
         try:
-            cache_size = SecurityValidator.validate_numeric_parameter(
-                "cache_size",
-                kwargs.get("cache_size", 2000),
+            cache_size = cast(
+                "int",
+                SecurityValidator.validate_numeric_parameter("cache_size", kwargs.get("cache_size", 2000)),
             )
-            cache_ttl = SecurityValidator.validate_numeric_parameter(
-                "cache_ttl",
-                kwargs.get("cache_ttl", 1800),
+            cache_ttl = cast(
+                "int",
+                SecurityValidator.validate_numeric_parameter("cache_ttl", kwargs.get("cache_ttl", 1800)),
             )
-            batch_size = SecurityValidator.validate_numeric_parameter(
-                "batch_size",
-                kwargs.get("batch_size", 100),
+            batch_size = cast(
+                "int",
+                SecurityValidator.validate_numeric_parameter("batch_size", kwargs.get("batch_size", 100)),
             )
-            max_workers = SecurityValidator.validate_numeric_parameter(
-                "max_workers",
-                kwargs.get("max_workers", 15),
+            max_workers = cast(
+                "int",
+                SecurityValidator.validate_numeric_parameter("max_workers", kwargs.get("max_workers", 15)),
             )
-            rate_limit = SecurityValidator.validate_numeric_parameter(
-                "rate_limit_per_sec",
-                kwargs.get("rate_limit", 15.0),
+            rate_limit = cast(
+                "int",
+                SecurityValidator.validate_numeric_parameter("rate_limit_per_sec", kwargs.get("rate_limit", 15.0)),
             )
 
             # Validate resource allocation to prevent system overload
@@ -595,10 +617,11 @@ class JiraClient:
             raise JiraConnectionError(msg)
 
         # Store original _session.request method
-        original_request = self.jira._session.request
+        session = jira_session(self.jira)
+        original_request = session.request
 
         # Create patched method that checks for CAPTCHA
-        def patched_request(method: str, url: str, **kwargs: object) -> Response:
+        def patched_request(method: str, url: str, **kwargs: Any) -> Response:
             try:
                 self.request_count += 1
                 # dump requestcount
@@ -621,7 +644,7 @@ class JiraClient:
                 raise JiraApiError(msg) from e
 
         # Replace the method with our patched version
-        self.jira._session.request = patched_request
+        session.request = patched_request  # ty: ignore[invalid-assignment]  # deliberate instance-level monkeypatch of the bound method
         logger.debug("JIRA client patched to handle errors and CAPTCHA challenges")
 
     def _make_request(
@@ -629,7 +652,7 @@ class JiraClient:
         path: str,
         method: str = "GET",
         content_type: str = "application/json",
-        **kwargs: object,
+        **kwargs: Any,
     ) -> Response:
         """Make API requests with proper error handling and CAPTCHA detection.
 
@@ -670,7 +693,7 @@ class JiraClient:
             headers.update(kwargs.pop("headers"))
 
         try:
-            return self.jira._session.request(method, url, headers=headers, **kwargs)
+            return jira_session(self.jira).request(method, url, headers=headers, **kwargs)
 
             # If we got here, we've passed the CAPTCHA check in patched_request
         except (
@@ -880,7 +903,7 @@ class JiraClient:
         project_key: str,
         fields: str | None = None,
         batch_size: int | None = None,
-    ) -> Iterator[dict[str, Any]]:
+    ) -> Iterator[Issue]:
         """Thin delegator over ``self.issues.stream_all_issues_for_project``."""
         return self.issues.stream_all_issues_for_project(
             project_key,

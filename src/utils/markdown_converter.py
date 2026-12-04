@@ -15,6 +15,10 @@ from typing import Any
 
 logger = logging.getLogger(__name__)
 
+# A mention target: an OpenProject login or user id (rendered as "@<value>"), or a dict with
+# 'op_id' and 'op_login' (rendered as a mention tag).
+type MentionTarget = str | int | dict[str, Any]
+
 
 class MarkdownConverter:
     """Converts Jira wiki markup to OpenProject markdown format.
@@ -33,17 +37,17 @@ class MarkdownConverter:
 
     def __init__(
         self,
-        user_mapping: dict[str, str] | None = None,
+        user_mapping: dict[str, MentionTarget] | None = None,
         work_package_mapping: dict[str, int] | None = None,
-        account_id_mapping: dict[str, str] | None = None,
+        account_id_mapping: dict[str, MentionTarget] | None = None,
         attachment_mapping: dict[str, dict[str, int]] | None = None,
     ) -> None:
         """Initialize the markdown converter.
 
         Args:
-            user_mapping: Optional mapping of Jira usernames to OpenProject user logins/IDs
+            user_mapping: Optional mapping of Jira usernames to a MentionTarget
             work_package_mapping: Optional mapping of Jira issue keys to OpenProject work package IDs
-            account_id_mapping: Optional mapping of Jira accountIds to OpenProject user logins/IDs
+            account_id_mapping: Optional mapping of Jira accountIds, with the same values as user_mapping
             attachment_mapping: Optional mapping of (jira_key -> {filename -> openproject_attachment_id})
                               Used to convert attachment references to OpenProject API URLs
 

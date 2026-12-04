@@ -39,6 +39,13 @@ def _object(value: object, message: str) -> dict:
     return value
 
 
+def _list(value: object, message: str) -> list:
+    """A JSON array from Jira; any other value (an object, a string, null) raises."""
+    if not isinstance(value, list):
+        raise SecurityLevelError(message)
+    return value
+
+
 class JiraReader(Protocol):
     """An authenticated, origin-bound Jira reader (see ``src.comment_archive.transport.Endpoint``)."""
 
@@ -180,8 +187,7 @@ def project_levels(jira: JiraReader, project: str) -> list[Level]:
     if response.status_code == 404:
         return []
     scheme = _object(response.json(), "Malformed issue security scheme")
-    rows = scheme.get("levels")
-    _require(isinstance(rows, list), "Malformed issue security scheme")
+    rows = _list(scheme.get("levels"), "Malformed issue security scheme")
     page = jira.request("GET", f"/plugins/servlet/project-config/{project}/issuesecurity")
     grants = parse_grant_page(page.text)
     by_name = {}
@@ -207,7 +213,9 @@ def browse_users(jira: JiraReader, **scope: str) -> frozenset[str]:
             return frozenset(names)
         for user in page:
             name = _object(user, "Malformed permission search result").get("name")
-            _require(isinstance(name, str) and name and name not in names, "Duplicate or missing user in search")
+            if not (isinstance(name, str) and name and name not in names):
+                msg = "Duplicate or missing user in search"
+                raise SecurityLevelError(msg)
             names.add(name)
 
 
@@ -231,11 +239,9 @@ class Directory:
                     ),
                     "Incomplete group page",
                 )
-                values = page.get("values")
+                values = _list(page.get("values"), "Incomplete group page")
                 _require(
-                    isinstance(values, list)
-                    and page.get("startAt") == len(members)
-                    and type(page.get("isLast")) is bool,
+                    page.get("startAt") == len(members) and type(page.get("isLast")) is bool,
                     "Incomplete group page",
                 )
                 members.extend(str(_object(u, "Incomplete group page")["name"]) for u in values)
@@ -333,10 +339,13 @@ def _role_users(directory: Directory, project: str, role: str) -> set[str]:
     jira = directory.jira
     roles = jira.get(f"/rest/api/2/project/{project}/role")
     url = roles.get(role) if isinstance(roles, dict) else None
-    _require(isinstance(url, str) and url.startswith(jira.url + "/"), "Unknown project role in a grant")
+    if not (isinstance(url, str) and url.startswith(jira.url + "/")):
+        msg = "Unknown project role in a grant"
+        raise SecurityLevelError(msg)
     users: set[str] = set()
-    actors = _object(jira.get(url.removeprefix(jira.url)), "Malformed project role").get("actors")
-    _require(isinstance(actors, list), "Malformed project role")
+    actors = _list(
+        _object(jira.get(url.removeprefix(jira.url)), "Malformed project role").get("actors"), "Malformed project role"
+    )
     for actor in actors:
         _require(
             _object(actor, "Malformed project role").get("type") in _ROLE_ACTORS, "Unknown project role actor type"
@@ -389,7 +398,9 @@ def restricted_total(jira: JiraReader, project: str | None = None) -> int:
     jql = "level IS NOT EMPTY" if project is None else f"project = {json.dumps(project)} AND level IS NOT EMPTY"
     page = jira.get("/rest/api/2/search", params={"jql": jql, "maxResults": 0, "fields": "key"})
     total = _object(page, "Malformed search total").get("total")
-    _require(type(total) is int, "Malformed search total")
+    if type(total) is not int:
+        msg = "Malformed search total"
+        raise SecurityLevelError(msg)
     return total
 
 

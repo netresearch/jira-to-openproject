@@ -24,7 +24,7 @@ _RUBY_STACK_OVERFLOW = "stack level too deep"
 
 
 try:
-    from src import config  # type: ignore
+    from src import config
 except Exception:
     config = None
 from src.utils.file_manager import FileManager

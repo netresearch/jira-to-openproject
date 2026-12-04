@@ -17,7 +17,6 @@ from dotenv import load_dotenv
 from src.type_definitions import (
     Config,
     ConfigValue,
-    DatabaseConfig,
     JiraConfig,
     LogLevel,
     MigrationConfig,
@@ -157,7 +156,7 @@ class ConfigLoader:
         """
         # Initialize database section if not present
         if "database" not in self.config:
-            self.config["database"] = cast("DatabaseConfig", {})
+            self.config["database"] = {}
 
         postgres_password = self._database_password()
 
@@ -174,7 +173,7 @@ class ConfigLoader:
 
         # Store in config
         config_logger.debug("Successfully loaded PostgreSQL password")
-        db_cfg = cast("DatabaseConfig", self.config["database"])
+        db_cfg = self.config["database"]
         db_cfg["postgres_password"] = postgres_password
 
         # Also load other PostgreSQL environment variables with defaults
@@ -245,7 +244,7 @@ class ConfigLoader:
             )
         else:
             # Regular Jira config
-            self.config["jira"][key] = self._convert_value(env_value)  # type: ignore[literal-required]
+            self.config["jira"][key] = self._convert_value(env_value)  # type: ignore[literal-required]  # ty: ignore[non-literal-typed-dict-key]  # extra keys allowed
             config_logger.debug(
                 "Applied Jira config: %s=%s",
                 key,
@@ -266,7 +265,7 @@ class ConfigLoader:
                     "CRITICAL",
                     "SUCCESS",
                 ]:
-                    self.config["migration"]["log_level"] = cast("LogLevel", log_level)
+                    self.config["migration"]["log_level"] = cast("LogLevel", log_level)  # ty: ignore[redundant-cast]  # mypy does not narrow `in [...]`
                 config_logger.debug("Applied log level: %s", log_level)
 
             case ["J2O", "JIRA", *rest] if rest:
@@ -274,7 +273,7 @@ class ConfigLoader:
             case ["J2O", "OPENPROJECT", *rest] if rest:
                 key = "_".join(rest).lower()
                 # Known OpenProject keys are defined in OpenProjectConfig; still allow extras dynamically
-                self.config["openproject"][key] = self._convert_value(env_value)  # type: ignore[literal-required]
+                self.config["openproject"][key] = self._convert_value(env_value)  # type: ignore[literal-required]  # ty: ignore[non-literal-typed-dict-key]  # extras allowed
                 config_logger.debug(
                     "Applied OpenProject config: %s=%s",
                     key,

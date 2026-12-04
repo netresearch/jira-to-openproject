@@ -27,6 +27,8 @@ import threading
 from collections.abc import Callable
 from typing import Any, ClassVar
 
+from src.display import ExtendedLogger
+
 _module_logger = logging.getLogger(__name__)
 
 
@@ -45,7 +47,7 @@ class EntityCache:
     }
     _process_stats_lock: ClassVar[threading.Lock] = threading.Lock()
 
-    def __init__(self, logger: logging.Logger | None = None) -> None:
+    def __init__(self, logger: ExtendedLogger | logging.Logger | None = None) -> None:
         self._logger = logger or _module_logger
         self._lock = threading.RLock()
         self._global: dict[str, list[dict[str, Any]]] = {}

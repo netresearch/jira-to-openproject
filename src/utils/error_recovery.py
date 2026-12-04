@@ -10,17 +10,14 @@ If something fails after 3 retries, let it fail fast - no checkpoints, no circui
 import time
 from collections.abc import Callable
 from functools import wraps
-from typing import Any, TypeVar
-
-F = TypeVar("F", bound=Callable[..., Any])
 
 
-def retry_on_failure(
+def retry_on_failure[**P, R](
     max_attempts: int = 3,
     base_delay: float = 1.0,
     max_delay: float = 60.0,
     exceptions: tuple = (Exception,),
-) -> Callable[[F], F]:
+) -> Callable[[Callable[P, R]], Callable[P, R]]:
     """Retry a function with exponential backoff.
 
     Args:
@@ -34,10 +31,10 @@ def retry_on_failure(
 
     """
 
-    def decorator(func: F) -> F:
+    def decorator(func: Callable[P, R]) -> Callable[P, R]:
         @wraps(func)
-        def wrapper(*args: Any, **kwargs: Any) -> Any:
-            last_exception = None
+        def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:
+            last_exception: BaseException | None = None
 
             for attempt in range(max_attempts):
                 try:
@@ -49,8 +46,11 @@ def retry_on_failure(
                         time.sleep(delay)
 
             # All retries exhausted, raise the last exception
-            raise last_exception  # type: ignore
+            if last_exception is None:
+                msg = f"retry_on_failure needs max_attempts >= 1, got {max_attempts}"
+                raise RuntimeError(msg)
+            raise last_exception
 
-        return wrapper  # type: ignore
+        return wrapper
 
     return decorator

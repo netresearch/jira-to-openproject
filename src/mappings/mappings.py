@@ -127,6 +127,21 @@ class Mappings:
         "priority_mapping",
     )
 
+    # Legacy attributes, one per entry of ``_ALL_MAPPING_STEMS``; their property descriptors
+    # are attached after the class body (see the loop at the end of this module).
+    user_mapping: dict[str, Any]
+    project_mapping: dict[str, Any]
+    account_mapping: dict[str, Any]
+    company_mapping: dict[str, Any]
+    issue_type_mapping: dict[str, Any]
+    status_mapping: dict[str, Any]
+    link_type_mapping: dict[str, Any]
+    custom_field_mapping: dict[str, Any]
+    sprint_mapping: dict[str, Any]
+    issue_type_id_mapping: dict[str, Any]
+    work_package_mapping: dict[str, Any]
+    priority_mapping: dict[str, Any]
+
     def __init__(
         self,
         data_dir: Path | None = None,

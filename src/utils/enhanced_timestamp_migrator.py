@@ -20,6 +20,8 @@ from datetime import UTC, datetime
 from typing import Any, TypedDict
 from zoneinfo import ZoneInfo
 
+from jira import Issue
+
 from src import config
 from src.infrastructure.jira.jira_client import JiraClient
 from src.infrastructure.openproject.openproject_client import OpenProjectClient
@@ -356,7 +358,7 @@ class EnhancedTimestampMigrator:
 
     def migrate_timestamps(
         self,
-        jira_issue: dict[str, Any],
+        jira_issue: Issue,
         work_package_data: dict[str, Any],
         use_rails_for_immutable: bool = True,
         author_id: int | None = None,
@@ -465,7 +467,7 @@ class EnhancedTimestampMigrator:
         self.migration_results[jira_key] = result
         return result
 
-    def _extract_all_timestamps(self, jira_issue: dict[str, Any]) -> dict[str, Any]:
+    def _extract_all_timestamps(self, jira_issue: Issue) -> dict[str, Any]:
         """Extract all timestamp fields from Jira issue."""
         timestamps = {}
 

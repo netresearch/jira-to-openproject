@@ -17,13 +17,13 @@ import json
 import logging
 import threading
 import time
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator, Iterator
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from functools import wraps
-from typing import Any
+from typing import Any, cast
 
 import requests
 from requests.adapters import HTTPAdapter
@@ -225,13 +225,13 @@ class BatchProcessor:
         self.max_workers = max_workers
         self.executor = ThreadPoolExecutor(max_workers=max_workers)
 
-    def process_batches(
+    def process_batches[T, R](
         self,
-        items: list[object],
-        process_func: Callable[[list[object]], Any],
+        items: list[T],
+        process_func: Callable[..., R | list[R]],
         **kwargs: object,
-    ) -> list[object]:
-        """Process items in batches using thread pool."""
+    ) -> list[R]:
+        """Process items in batches using thread pool; a list returned by ``process_func`` is flattened."""
         if not items:
             return []
 
@@ -301,7 +301,7 @@ class AdaptiveRateLimiter:
         self._success_count = 0
 
     @contextmanager
-    def throttle(self) -> Iterator[None]:
+    def throttle(self) -> Generator[None]:
         """Context manager that enforces rate limiting."""
         with self._lock:
             # Calculate delay needed
@@ -490,20 +490,20 @@ class PerformanceOptimizer:
             "rate_limited_calls": 0,
         }
 
-    def cached_operation(self, ttl: int | None = None) -> Callable[[Callable[..., object]], Callable[..., object]]:
+    def cached_operation[**P, R](self, ttl: int | None = None) -> Callable[[Callable[P, R]], Callable[P, R]]:
         """Decorate a function to cache expensive operations."""
 
-        def decorator(func: Callable) -> Callable:
+        def decorator(func: Callable[P, R]) -> Callable[P, R]:
             @wraps(func)
-            def wrapper(*args: object, **kwargs: object) -> object:
+            def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:
                 # Create cache key from function name and arguments
-                cache_key = self._create_cache_key(func.__name__, args, kwargs)
+                cache_key = self._create_cache_key(getattr(func, "__name__", repr(func)), args, kwargs)
 
                 # Try to get from cache first
                 cached_result = self.cache.get(cache_key)
                 if cached_result is not None:
                     self._stats["operations_cached"] += 1
-                    return cached_result
+                    return cast("R", cached_result)
 
                 # Execute function and cache result
                 result = func(*args, **kwargs)
@@ -515,12 +515,12 @@ class PerformanceOptimizer:
 
         return decorator
 
-    def rate_limited_operation(self) -> Callable[[Callable[..., object]], Callable[..., object]]:
+    def rate_limited_operation[**P, R](self) -> Callable[[Callable[P, R]], Callable[P, R]]:
         """Decorate a function for rate-limited API calls."""
 
-        def decorator(func: Callable) -> Callable:
+        def decorator(func: Callable[P, R]) -> Callable[P, R]:
             @wraps(func)
-            def wrapper(*args: object, **kwargs: object) -> object:
+            def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:
                 with self.rate_limiter.throttle():
                     self._stats["rate_limited_calls"] += 1
                     return func(*args, **kwargs)
@@ -582,12 +582,12 @@ performance_optimizer = PerformanceOptimizer()
 
 
 # Convenience decorators using global instance
-def cached(ttl: int | None = None) -> Callable[[Callable[..., object]], Callable[..., object]]:
+def cached[**P, R](ttl: int | None = None) -> Callable[[Callable[P, R]], Callable[P, R]]:
     """Decorate a function to cache operations using global optimizer."""
     return performance_optimizer.cached_operation(ttl=ttl)
 
 
-def rate_limited() -> Callable[[Callable[..., object]], Callable[..., object]]:
+def rate_limited[**P, R]() -> Callable[[Callable[P, R]], Callable[P, R]]:
     """Decorate a function for rate-limited operations using global optimizer."""
     return performance_optimizer.rate_limited_operation()
 

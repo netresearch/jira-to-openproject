@@ -20,9 +20,10 @@ import unicodedata
 from datetime import UTC, datetime
 from pathlib import Path
 from threading import Lock, Semaphore
-from typing import Any, Literal, NamedTuple, Self, TypedDict
+from typing import Any, Literal, NamedTuple, Self, TypedDict, TypeGuard
 
 import requests
+from jira import Issue
 
 from src import config
 from src.infrastructure.jira.jira_client import JiraApiError, JiraClient
@@ -229,8 +230,12 @@ class _RefreshLookup(NamedTuple):
     timeout_enabled: bool
 
 
-class UserAssociationMapping(TypedDict):
-    """Represents a mapping between Jira and OpenProject user associations with staleness tracking."""
+class UserAssociationMapping(TypedDict, total=False):
+    """Represents a mapping between Jira and OpenProject user associations with staleness tracking.
+
+    Not total: refresh, fallback and error paths store partial records (starting
+    from ``{}`` for unknown users), so readers use ``.get()``.
+    """
 
     jira_username: str
     jira_user_id: str | None
@@ -462,7 +467,7 @@ class EnhancedUserAssociationMigrator:
         return watchers
 
     @staticmethod
-    def _is_active_assignee(mapping: UserAssociationMapping | None) -> bool:
+    def _is_active_assignee(mapping: UserAssociationMapping | None) -> TypeGuard[UserAssociationMapping]:
         if not mapping or not mapping.get("openproject_user_id") or mapping.get("mapping_status") != "mapped":
             return False
         metadata = mapping.get("metadata", {})
@@ -510,11 +515,13 @@ class EnhancedUserAssociationMigrator:
         author_data: dict[str, Any],
     ) -> None:
         # Check if we need Rails console for immutable field preservation
-        if preserve_via_rails and mapping["mapping_status"] == "mapped":
+        # (the only caller passes mappings with a truthy openproject_user_id)
+        user_id = mapping.get("openproject_user_id")
+        if preserve_via_rails and mapping["mapping_status"] == "mapped" and user_id is not None:
             # Queue Rails operation for later execution
             self._queue_rails_author_operation(
                 work_package_data.get("jira_key", ""),
-                mapping["openproject_user_id"],
+                user_id,
                 author_data,
             )
             # Set temporary author for creation
@@ -555,10 +562,10 @@ class EnhancedUserAssociationMigrator:
                     auto_refresh=prefer_refresh,
                 )
 
-            if mapping and mapping.get("openproject_user_id"):
+            if mapping and (op_user_id := mapping.get("openproject_user_id")):
                 # Verify user exists and is active
                 if mapping["mapping_status"] == "mapped" and mapping["metadata"].get("openproject_active", True):
-                    valid_watcher_ids.append(mapping["openproject_user_id"])
+                    valid_watcher_ids.append(op_user_id)
                     self.logger.debug(
                         "Successfully mapped watcher %s to OpenProject user %d",
                         username,
@@ -638,8 +645,9 @@ class EnhancedUserAssociationMigrator:
 
     def _lookup_user_once(self, username: str, request_timeout: float, attempt: int) -> dict[str, Any]:
         # API call with proper timeout (FIXED: timeout parameter applied)
-        if hasattr(self.jira_client, "get_user_info_with_timeout"):
-            jira_user_data = self.jira_client.get_user_info_with_timeout(
+        lookup_with_timeout = getattr(self.jira_client, "get_user_info_with_timeout", None)
+        if callable(lookup_with_timeout):
+            jira_user_data = lookup_with_timeout(
                 username,
                 timeout=request_timeout,
             )
@@ -761,7 +769,7 @@ class EnhancedUserAssociationMigrator:
         return None if lookup.timeout_enabled else False
 
     def _enrich_refreshed_mapping(
-        self, username: str, jira_user_data: dict[str, Any], refreshed_mapping: dict[str, Any]
+        self, username: str, jira_user_data: dict[str, Any], refreshed_mapping: UserAssociationMapping
     ) -> None:
         try:
             info = None
@@ -1036,7 +1044,7 @@ class EnhancedUserAssociationMigrator:
                             )
 
                         # Ensure all required keys are present
-                        mapping_data = {
+                        mapping_data: UserAssociationMapping = {
                             "jira_username": k,
                             "jira_user_id": v.get("jira_user_id"),
                             "jira_display_name": v.get("jira_display_name"),
@@ -1106,7 +1114,7 @@ class EnhancedUserAssociationMigrator:
         try:
             # URL-encode username defensively; encode '/' and all reserved chars
             encoded = quote(username or "", safe="")
-            url = f"user/search?username={encoded}"
+            path = f"/rest/api/2/user/search?username={encoded}"
 
             # Perform single staleness check (cached per invocation by test expectations)
             try:
@@ -1115,7 +1123,7 @@ class EnhancedUserAssociationMigrator:
                 # If staleness check fails, proceed without blocking
                 is_stale = False
 
-            resp = self.jira_client.get(url)
+            resp = self.jira_client._make_request(path)
             if getattr(resp, "status_code", None) != 200:
                 return None
 
@@ -1189,7 +1197,7 @@ class EnhancedUserAssociationMigrator:
 
     def migrate_user_associations(
         self,
-        jira_issue: dict[str, Any],
+        jira_issue: Issue,
         work_package_data: dict[str, Any],
         preserve_creator_via_rails: bool = True,
     ) -> AssociationResult:
@@ -1258,7 +1266,7 @@ class EnhancedUserAssociationMigrator:
 
         return result
 
-    def _extract_user_associations(self, jira_issue: dict[str, Any]) -> dict[str, Any]:
+    def _extract_user_associations(self, jira_issue: Issue) -> dict[str, Any]:
         """Extract all user associations from Jira issue."""
         associations = {}
 
@@ -1850,7 +1858,7 @@ class EnhancedUserAssociationMigrator:
 
         raise last_error
 
-    def refresh_user_mapping(self, username: str) -> bool | dict[str, Any] | None:
+    def refresh_user_mapping(self, username: str) -> bool | UserAssociationMapping | None:
         """Refresh a stale user mapping by re-fetching from Jira.
 
         This method fetches fresh user data from Jira and updates the mapping
@@ -1892,7 +1900,7 @@ class EnhancedUserAssociationMigrator:
             )
 
             # Update Jira metadata
-            refreshed_mapping = {
+            refreshed_mapping: UserAssociationMapping = {
                 **current_mapping,
                 "jira_username": username,
                 "jira_display_name": jira_user_data.get("displayName"),
@@ -1981,7 +1989,7 @@ class EnhancedUserAssociationMigrator:
 
             # Update mapping with error information but preserve existing data
             current_mapping = self.enhanced_user_mappings.get(username, {})
-            error_mapping = {
+            error_mapping: UserAssociationMapping = {
                 **current_mapping,
                 "lastRefreshed": datetime.now(tz=UTC).isoformat(),
                 "metadata": {
@@ -2148,7 +2156,7 @@ class EnhancedUserAssociationMigrator:
         reason: str,
         current_mapping: UserAssociationMapping,
         jira_user_data: dict[str, Any] | None,
-    ) -> UserAssociationMapping:
+    ) -> UserAssociationMapping | None:
         """Execute 'assign_admin' fallback strategy - map to configured admin user.
 
         Args:
@@ -2179,7 +2187,7 @@ class EnhancedUserAssociationMigrator:
         )
 
         # Create mapping to admin user
-        admin_mapping = {
+        admin_mapping: UserAssociationMapping = {
             "jira_username": username,
             "openproject_user_id": self.admin_user_id,
             "mapping_status": "fallback_admin",
@@ -2241,7 +2249,7 @@ class EnhancedUserAssociationMigrator:
         )
 
         # Create placeholder mapping
-        placeholder_mapping = {
+        placeholder_mapping: UserAssociationMapping = {
             "jira_username": username,
             "openproject_user_id": None,
             "mapping_status": "placeholder",
@@ -2491,8 +2499,7 @@ class EnhancedUserAssociationMigrator:
 
         try:
             # Execute via Rails console
-            # Tests expect execute_script to be used
-            result = self.op_client.rails_client.execute_script(script)
+            result = self.op_client.rails_client.execute(script)
 
             # Clear cache after successful execution
             processed_count = len(self._rails_operations_cache)

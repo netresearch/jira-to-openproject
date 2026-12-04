@@ -32,7 +32,7 @@ from __future__ import annotations
 
 import time
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from src.infrastructure.exceptions import (
     QueryExecutionError,
@@ -332,7 +332,7 @@ class OpenProjectUserService:
             def batch_operation(batch_emails: list[str] = batch_emails) -> list[dict[str, Any]]:
                 # Use safe query builder with ActiveRecord parameterization
                 query = client._build_safe_batch_query("User", "mail", batch_emails)
-                return client.execute_json_query(query)  # type: ignore[return-value]
+                return cast("list[dict[str, Any]]", client.execute_json_query(query))  # type: ignore[return-value]
 
             try:
                 # Execute batch operation with retry logic (with idempotency key propagation)
