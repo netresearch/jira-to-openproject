@@ -15,6 +15,7 @@ from src.application.components.account_migration import AccountMigration
 from src.application.components.base_migration import BaseMigration
 from src.application.components.company_migration import CompanyMigration
 from src.application.components.issue_type_migration import IssueTypeMigration
+from src.application.components.time_entry_migration import TimeEntryMigration
 from src.application.components.user_migration import UserMigration
 from src.models import ComponentResult, MigrationError
 
@@ -106,16 +107,16 @@ def test_restored_issue_type_ids_are_keyed_by_string(monkeypatch: pytest.MonkeyP
     assert saved["issue_type_id"] == {"10001": 7}
 
 
-def _account_migration(console_output: str) -> AccountMigration:
+def _account_migration(query_result: object) -> AccountMigration:
     op_client = MagicMock()
-    op_client.execute_query.return_value = console_output
+    op_client.execute_json_query.return_value = query_result
     migration = AccountMigration(MagicMock(), op_client)
     migration.tempo_accounts = [{"id": "1", "name": "Account"}]
     return migration
 
 
-def test_custom_field_id_is_read_from_the_last_console_line() -> None:
-    migration = _account_migration("Loading development environment\n17")
+def test_custom_field_id_is_read_from_the_json_query_result() -> None:
+    migration = _account_migration(17)
 
     with patch.object(migration, "associate_field_with_work_package_types") as associate:
         assert migration.create_custom_field_via_rails() == 17
@@ -123,8 +124,8 @@ def test_custom_field_id_is_read_from_the_last_console_line() -> None:
     associate.assert_called_once_with(17)
 
 
-def test_console_output_without_an_id_is_a_migration_error() -> None:
-    migration = _account_migration("ActiveRecord::RecordInvalid: Name has already been taken")
+def test_query_result_without_an_id_is_a_migration_error() -> None:
+    migration = _account_migration({"error": "Name has already been taken"})
 
     with pytest.raises(MigrationError, match="Failed to create custom field"):
         migration.create_custom_field_via_rails()
@@ -156,3 +157,14 @@ def test_a_non_dict_rails_user_lookup_is_no_existing_user() -> None:
     migration.op_client = op_client
 
     assert migration._existing_user_for_mapping({"jira_name": "jdoe"}) is None
+
+
+def test_time_entry_preflight_without_openproject_client_reports_failure() -> None:
+    """The preflight reads the stored client, so a missing one is a failed result, not a RuntimeError."""
+    migration = TimeEntryMigration.__new__(TimeEntryMigration)
+    migration.op_client = None
+
+    result = migration._run_time_entries()
+
+    assert result.success is False
+    assert result.details == {"status": "failed", "reason": "rails_client_missing"}

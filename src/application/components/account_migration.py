@@ -744,12 +744,12 @@ class AccountMigration(BaseMigration):
             cf.id
             """
 
-            result = self.op_client.execute_query(create_command, timeout=45)
+            # Read cf.id through the JSON file path: the tmux pane text that
+            # execute_query returns can still hold output of earlier commands.
+            result = self.op_client.execute_json_query(create_command, timeout=45)
 
-            # execute_query returns the console text; puts prints cf.id on its last line.
-            lines = result.strip().splitlines() if result else []
-            if lines and lines[-1].strip().isdigit():
-                new_id = int(lines[-1])
+            if isinstance(result, int) and not isinstance(result, bool):
+                new_id = result
                 self.logger.info(
                     "Successfully created custom field with ID: %d",
                     new_id,

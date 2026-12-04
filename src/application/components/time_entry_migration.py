@@ -223,7 +223,7 @@ class TimeEntryMigration(BaseMigration):
         self._level: level_issues.LevelWorkPackages | None = None
 
         # Basic preflight: ensure Rails client is present (OpenProject operations)
-        if not getattr(self.op_client, "rails_client", None):
+        if not getattr(self._op_client, "rails_client", None):
             msg = (
                 "Rails client is required for time entry migration. "
                 "Ensure tmux/rails console is available (use --tmux)."

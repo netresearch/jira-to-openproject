@@ -7,6 +7,7 @@ This module contains data classes and type definitions used throughout
 the migration process.
 """
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field, make_dataclass
 from pathlib import Path
 from typing import Any, Literal, NotRequired, TypedDict
@@ -82,6 +83,10 @@ class OpenProjectConfig(TypedDict, total=False):
     api_key: NotRequired[str]
     api_token: NotRequired[str]
     tmux_session_name: NotRequired[str]
+    container: NotRequired[str]
+    key_file: NotRequired[str]
+    reporting_wiki_project: NotRequired[str]
+    reporting_wiki_project_name: NotRequired[str]
 
 
 class JiraConfig(TypedDict):
@@ -123,6 +128,12 @@ class MigrationConfig(TypedDict):
     log_retention_count: NotRequired[int]
     enable_rails_meta_writes: NotRequired[bool]
     reset_wp_checkpoints: NotRequired[bool]
+    attachment_path: NotRequired[str]
+    security_level_work_packages: NotRequired[bool]
+    security_level_report: NotRequired[str]
+    security_level_readers: NotRequired[str]
+    native_board_archive_project: NotRequired[str]
+    history_approved_field_ids: NotRequired[Sequence[str] | str]
 
 
 class DatabaseConfig(TypedDict, total=False):
